@@ -1,0 +1,6 @@
+{
+  "name": "Sacolão PIMP",
+  "description": "Sistema de Gestão de Hortifrúti e Ponto de Venda Inteligente para o Sacolão PIMP, com painel administrativo, PDV com balança e controle de estoque completo.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

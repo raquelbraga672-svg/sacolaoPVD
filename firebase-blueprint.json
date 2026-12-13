@@ -1,0 +1,144 @@
+{
+  "entities": {
+    "Produto": {
+      "title": "Produto",
+      "description": "Item do catálogo do Sacolão PIMP vendido por quilo ou unidade, com código sequencial, código de barras e nome da classe da IA.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "sku": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "barcode": { "type": "string", "maxLength": 64 },
+        "aiClassName": { "type": "string", "maxLength": 120 },
+        "unitType": { "type": "string", "enum": ["kg", "un"] },
+        "pricePerKg": { "type": "number" },
+        "averageUnitPrice": { "type": "number" },
+        "price": { "type": "number" },
+        "supplier": { "type": "string", "maxLength": 120 },
+        "suggestedExpirationDate": { "type": "string", "maxLength": 32 },
+        "observations": { "type": "string", "maxLength": 500 },
+        "active": { "type": "boolean" },
+        "freshness": { "type": "number" },
+        "quantity": { "type": "number" },
+        "status": { "type": "string", "enum": ["critico", "baixo", "estavel"] },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "code", "name", "category", "sku", "unitType", "pricePerKg", "averageUnitPrice", "active", "quantity", "status"]
+    },
+    "Cliente": {
+      "title": "Cliente",
+      "description": "Cadastro de cliente do Sacolão PIMP com telefone, endereço, bairro e histórico de compras.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "phone": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 160 },
+        "cpfCnpj": { "type": "string", "maxLength": 32 },
+        "neighborhood": { "type": "string", "maxLength": 120 },
+        "address": { "type": "object" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "purchases": { "type": "array" },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "name", "phone", "address", "createdAt", "purchases"]
+    },
+    "Venda": {
+      "title": "Venda",
+      "description": "Venda concluída no PDV, mantendo cada item como uma linha individual sem agrupar iguais.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "saleId": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "date": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "timestamp": { "type": "string", "minLength": 8, "maxLength": 40 },
+        "items": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "total": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["dinheiro", "pix", "debito", "credito"] },
+        "cashReceived": { "type": "number" },
+        "change": { "type": "number" },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 160 },
+        "operatorName": { "type": "string", "maxLength": 120 },
+        "registerSessionId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["concluida"] },
+        "createdByUid": { "type": "string", "maxLength": 128 },
+        "createdAtIso": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "saleId", "date", "timestamp", "items", "subtotal", "discount", "total", "paymentMethod", "operatorName", "status"]
+    },
+    "ConfigSistema": {
+      "title": "ConfigSistema",
+      "description": "Configurações do modelo Teachable Machine e limites de certeza do reconhecimento.",
+      "type": "object",
+      "properties": {
+        "tmModelUrl": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "tmMinConfidence": { "type": "number" },
+        "tmConfirmSeconds": { "type": "number" },
+        "tmMinLeadMargin": { "type": "number" },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["tmModelUrl", "tmMinConfidence", "tmConfirmSeconds", "tmMinLeadMargin"]
+    },
+    "ConfigContador": {
+      "title": "ConfigContador",
+      "description": "Contador transacional para gerar códigos sequenciais únicos de produtos (001, 002...).",
+      "type": "object",
+      "properties": {
+        "ultimoCodigoProduto": { "type": "number" },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["ultimoCodigoProduto"]
+    },
+    "CaixaSessao": {
+      "title": "CaixaSessao",
+      "description": "Sessão de abertura, movimentações e fechamento do caixa.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "registerNumber": { "type": "string", "maxLength": 60 },
+        "operatorName": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["aberto", "fechado"] },
+        "openedAt": { "type": "string", "maxLength": 40 },
+        "closedAt": { "type": "string", "maxLength": 40 },
+        "openingBalance": { "type": "number" },
+        "countedClosingBalance": { "type": "number" },
+        "expectedClosingCash": { "type": "number" },
+        "movements": { "type": "array" },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "registerNumber", "operatorName", "status", "openedAt", "openingBalance", "movements"]
+    }
+  },
+  "firestore": {
+    "/produtos/{productId}": {
+      "schema": { "$ref": "#/entities/Produto" },
+      "description": "Coleção de produtos cadastrados no Sacolão PIMP."
+    },
+    "/clientes/{customerId}": {
+      "schema": { "$ref": "#/entities/Cliente" },
+      "description": "Coleção de clientes cadastrados e histórico de compras."
+    },
+    "/vendas/{saleRecordId}": {
+      "schema": { "$ref": "#/entities/Venda" },
+      "description": "Coleção de vendas concluídas no PDV."
+    },
+    "/configuracoes/sistema": {
+      "schema": { "$ref": "#/entities/ConfigSistema" },
+      "description": "Configurações globais de reconhecimento IA (Teachable Machine)."
+    },
+    "/configuracoes/contadores": {
+      "schema": { "$ref": "#/entities/ConfigContador" },
+      "description": "Contador atômico de código sequencial de produtos."
+    },
+    "/caixa_sessoes/{sessionId}": {
+      "schema": { "$ref": "#/entities/CaixaSessao" },
+      "description": "Sessões abertas e fechadas do controle de caixa."
+    }
+  }
+}

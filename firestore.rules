@@ -1,0 +1,221 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Regra padrão: nega todo acesso não autorizado
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalNumber(data, field) {
+      return !(field in data) || (data[field] is number && data[field] >= 0);
+    }
+
+    function isValidProduto(data) {
+      return data.keys().hasAll([
+          'id', 'code', 'name', 'category', 'sku', 'unitType',
+          'pricePerKg', 'averageUnitPrice', 'active', 'quantity', 'status'
+        ])
+        && data.keys().hasOnly([
+          'id', 'code', 'name', 'category', 'sku', 'barcode', 'aiClassName',
+          'unitType', 'pricePerKg', 'averageUnitPrice', 'price', 'supplier',
+          'suggestedExpirationDate', 'observations', 'active', 'freshness',
+          'quantity', 'status', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 32
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.sku is string && data.sku.size() >= 1 && data.sku.size() <= 64
+        && isOptionalString(data, 'barcode', 64)
+        && isOptionalString(data, 'aiClassName', 120)
+        && (data.unitType == 'kg' || data.unitType == 'un')
+        && data.pricePerKg is number && data.pricePerKg >= 0
+        && data.averageUnitPrice is number && data.averageUnitPrice >= 0
+        && isOptionalNumber(data, 'price')
+        && isOptionalString(data, 'supplier', 120)
+        && isOptionalString(data, 'suggestedExpirationDate', 32)
+        && isOptionalString(data, 'observations', 500)
+        && data.active is bool
+        && (!('freshness' in data) || (data.freshness is number && data.freshness >= 0 && data.freshness <= 100))
+        && data.quantity is number && data.quantity >= 0
+        && (data.status == 'critico' || data.status == 'baixo' || data.status == 'estavel')
+        && isOptionalString(data, 'updatedAt', 40);
+    }
+
+    function isValidCliente(data) {
+      return data.keys().hasAll(['id', 'name', 'phone', 'address', 'createdAt', 'purchases'])
+        && data.keys().hasOnly([
+          'id', 'name', 'phone', 'email', 'cpfCnpj', 'neighborhood',
+          'address', 'notes', 'createdAt', 'purchases', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && data.phone is string && data.phone.size() >= 1 && data.phone.size() <= 40
+        && isOptionalString(data, 'email', 160)
+        && isOptionalString(data, 'cpfCnpj', 32)
+        && isOptionalString(data, 'neighborhood', 120)
+        && data.address is map
+        && data.address.keys().hasAll(['street', 'number', 'neighborhood', 'city', 'state'])
+        && data.address.keys().hasOnly(['street', 'number', 'complement', 'neighborhood', 'city', 'state', 'zipCode'])
+        && data.address.street is string && data.address.street.size() <= 160
+        && data.address.number is string && data.address.number.size() <= 32
+        && data.address.neighborhood is string && data.address.neighborhood.size() <= 120
+        && data.address.city is string && data.address.city.size() <= 120
+        && data.address.state is string && data.address.state.size() <= 10
+        && isOptionalString(data.address, 'complement', 120)
+        && isOptionalString(data.address, 'zipCode', 20)
+        && isOptionalString(data, 'notes', 500)
+        && data.createdAt is string && data.createdAt.size() <= 40
+        && data.purchases is list && data.purchases.size() <= 500
+        && (data.purchases.size() == 0 || data.purchases[0] is map)
+        && isOptionalString(data, 'updatedAt', 40);
+    }
+
+    function isValidVenda(data) {
+      return data.keys().hasAll([
+          'id', 'saleId', 'date', 'timestamp', 'items', 'subtotal',
+          'discount', 'total', 'paymentMethod', 'operatorName', 'status'
+        ])
+        && data.keys().hasOnly([
+          'id', 'saleId', 'date', 'timestamp', 'items', 'subtotal',
+          'discount', 'total', 'paymentMethod', 'cashReceived', 'change',
+          'customerId', 'customerName', 'operatorName', 'registerSessionId',
+          'status', 'createdByUid', 'createdAtIso'
+        ])
+        && isValidId(data.id)
+        && data.saleId is string && data.saleId.size() >= 1 && data.saleId.size() <= 40
+        && data.date is string && data.date.size() >= 8 && data.date.size() <= 20
+        && data.timestamp is string && data.timestamp.size() >= 8 && data.timestamp.size() <= 40
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 500
+        && data.items[0] is map
+        && data.subtotal is number && data.subtotal >= 0
+        && data.discount is number && data.discount >= 0
+        && data.total is number && data.total >= 0
+        && (
+          data.paymentMethod == 'dinheiro' ||
+          data.paymentMethod == 'pix' ||
+          data.paymentMethod == 'debito' ||
+          data.paymentMethod == 'credito'
+        )
+        && isOptionalNumber(data, 'cashReceived')
+        && isOptionalNumber(data, 'change')
+        && (!('customerId' in data) || data.customerId == null || (data.customerId is string && data.customerId.size() <= 128))
+        && isOptionalString(data, 'customerName', 160)
+        && data.operatorName is string && data.operatorName.size() >= 1 && data.operatorName.size() <= 120
+        && isOptionalString(data, 'registerSessionId', 128)
+        && data.status == 'concluida'
+        && isOptionalString(data, 'createdByUid', 128)
+        && isOptionalString(data, 'createdAtIso', 40);
+    }
+
+    function isValidConfigSistema(data) {
+      return data.keys().hasAll(['tmModelUrl', 'tmMinConfidence', 'tmConfirmSeconds', 'tmMinLeadMargin'])
+        && data.keys().hasOnly(['tmModelUrl', 'tmMinConfidence', 'tmConfirmSeconds', 'tmMinLeadMargin', 'updatedAt'])
+        && data.tmModelUrl is string && data.tmModelUrl.size() >= 1 && data.tmModelUrl.size() <= 300
+        && data.tmMinConfidence is number && data.tmMinConfidence >= 30 && data.tmMinConfidence <= 100
+        && data.tmConfirmSeconds is number && data.tmConfirmSeconds >= 0.2 && data.tmConfirmSeconds <= 5
+        && data.tmMinLeadMargin is number && data.tmMinLeadMargin >= 0 && data.tmMinLeadMargin <= 80
+        && isOptionalString(data, 'updatedAt', 40);
+    }
+
+    function isValidContador(data) {
+      return data.keys().hasAll(['ultimoCodigoProduto'])
+        && data.keys().hasOnly(['ultimoCodigoProduto', 'updatedAt'])
+        && data.ultimoCodigoProduto is number && data.ultimoCodigoProduto >= 0
+        && isOptionalString(data, 'updatedAt', 40);
+    }
+
+    function isValidCaixaSessao(data) {
+      return data.keys().hasAll(['id', 'registerNumber', 'operatorName', 'status', 'openedAt', 'openingBalance', 'movements'])
+        && data.keys().hasOnly([
+          'id', 'registerNumber', 'operatorName', 'status', 'openedAt', 'closedAt',
+          'openingBalance', 'countedClosingBalance', 'expectedClosingCash',
+          'movements', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.registerNumber is string && data.registerNumber.size() >= 1 && data.registerNumber.size() <= 60
+        && data.operatorName is string && data.operatorName.size() >= 1 && data.operatorName.size() <= 120
+        && (data.status == 'aberto' || data.status == 'fechado')
+        && data.openedAt is string && data.openedAt.size() >= 8 && data.openedAt.size() <= 40
+        && isOptionalString(data, 'closedAt', 40)
+        && data.openingBalance is number && data.openingBalance >= 0
+        && isOptionalNumber(data, 'countedClosingBalance')
+        && isOptionalNumber(data, 'expectedClosingCash')
+        && data.movements is list && data.movements.size() <= 2000
+        && (data.movements.size() == 0 || data.movements[0] is map)
+        && isOptionalString(data, 'updatedAt', 40);
+    }
+
+    match /test/connection {
+      allow get: if isSignedIn();
+    }
+
+    match /produtos/{productId} {
+      allow get: if isSignedIn() && isValidId(productId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(productId) && isValidProduto(incoming()) && incoming().id == productId;
+      allow update: if isSignedIn() && isValidId(productId) && isValidProduto(incoming()) && incoming().id == existing().id;
+      allow delete: if isSignedIn() && isValidId(productId);
+    }
+
+    match /clientes/{customerId} {
+      allow get: if isSignedIn() && isValidId(customerId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(customerId) && isValidCliente(incoming()) && incoming().id == customerId;
+      allow update: if isSignedIn() && isValidId(customerId) && isValidCliente(incoming()) && incoming().id == existing().id;
+      allow delete: if isSignedIn() && isValidId(customerId);
+    }
+
+    match /vendas/{saleRecordId} {
+      allow get: if isSignedIn() && isValidId(saleRecordId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(saleRecordId) && isValidVenda(incoming()) && incoming().id == saleRecordId;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(saleRecordId);
+    }
+
+    match /configuracoes/sistema {
+      allow get: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidConfigSistema(incoming());
+      allow delete: if false;
+    }
+
+    match /configuracoes/contadores {
+      allow get: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidContador(incoming());
+      allow delete: if false;
+    }
+
+    match /caixa_sessoes/{sessionId} {
+      allow get: if isSignedIn() && isValidId(sessionId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(sessionId) && isValidCaixaSessao(incoming()) && incoming().id == sessionId;
+      allow update: if isSignedIn()
+        && isValidId(sessionId)
+        && existing().status != 'fechado'
+        && isValidCaixaSessao(incoming())
+        && incoming().id == existing().id;
+      allow delete: if isSignedIn() && isValidId(sessionId);
+    }
+  }
+}
