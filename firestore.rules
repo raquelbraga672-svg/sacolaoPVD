@@ -6,8 +6,10 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Só o usuário da loja entra
     function isSignedIn() {
-      return request.auth != null;
+      return request.auth != null
+        && request.auth.token.email == "sacolaocaninde@gmail.com";
     }
 
     function isValidId(id) {
@@ -215,7 +217,4 @@ service cloud.firestore {
         && existing().status != 'fechado'
         && isValidCaixaSessao(incoming())
         && incoming().id == existing().id;
-      allow delete: if isSignedIn() && isValidId(sessionId);
-    }
-  }
-}
+      allow delete: if isSignedIn()
