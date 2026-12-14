@@ -34,7 +34,17 @@ export default function ReceiptPrintModal({
     <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-2xl shadow-2xl border border-slate-300 w-full max-w-lg overflow-hidden flex flex-col max-h-[92vh]">
         {/* Tamanho do papel na impressão: bobina de 80 mm (mude para 58mm se a sua for menor) */}
-        <style>{`@media print { @page { size: 80mm auto; margin: 2mm; } }`}</style>
+        <style>{`@media print {
+          @page { size: 80mm auto; margin: 2mm; }
+          .printable-receipt, .printable-receipt * {
+            color: #000 !important;
+            background: transparent !important;
+            font-weight: 700 !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
+          .printable-receipt h3 { font-weight: 900 !important; }
+        }`}</style>
 
         {/* Header */}
         <div className="p-4 bg-emerald-700 text-white flex items-center justify-between no-print">
