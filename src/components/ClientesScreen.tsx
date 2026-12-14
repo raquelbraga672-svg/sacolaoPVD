@@ -48,7 +48,8 @@ const PAYMENT_LABELS: Record<CustomerPurchase['paymentMethod'], string> = {
   dinheiro: 'Dinheiro',
   pix: 'Pix',
   debito: 'Cartão Débito',
-  credito: 'Cartão Crédito'
+  credito: 'Cartão Crédito',
+  conta_receber: 'Conta a receber'
 };
 
 export default function ClientesScreen({

@@ -132,7 +132,10 @@ function cleanPurchase(p: CustomerPurchase): CustomerPurchase {
     discount: Math.max(0, Number(p.discount) || 0),
     total: Math.max(0, Number(p.total) || 0),
     paymentMethod:
-      p.paymentMethod === 'pix' || p.paymentMethod === 'debito' || p.paymentMethod === 'credito'
+      p.paymentMethod === 'pix' ||
+      p.paymentMethod === 'debito' ||
+      p.paymentMethod === 'credito' ||
+      p.paymentMethod === 'conta_receber'
         ? p.paymentMethod
         : 'dinheiro'
   };
@@ -251,7 +254,8 @@ export function serializeVendaForFirestore(sale: CompletedSale): Record<string, 
     paymentMethod:
       sale.paymentMethod === 'pix' ||
       sale.paymentMethod === 'debito' ||
-      sale.paymentMethod === 'credito'
+      sale.paymentMethod === 'credito' ||
+      sale.paymentMethod === 'conta_receber'
         ? sale.paymentMethod
         : 'dinheiro',
     operatorName: String(sale.operatorName || 'Operador').trim().slice(0, 120) || 'Operador',
@@ -270,6 +274,9 @@ export function serializeVendaForFirestore(sale: CompletedSale): Record<string, 
   }
   if (sale.customerName) {
     docData.customerName = String(sale.customerName).slice(0, 160);
+  }
+  if (sale.customerAddress) {
+    docData.customerAddress = String(sale.customerAddress).slice(0, 300);
   }
   if (sale.registerSessionId) {
     docData.registerSessionId = String(sale.registerSessionId).slice(0, 128);

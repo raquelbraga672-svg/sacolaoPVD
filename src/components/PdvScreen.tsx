@@ -791,7 +791,25 @@ export default function PdvScreen({
       return;
     }
 
+    if (paymentMethod === 'conta_receber' && !selectedCustomer) {
+      onToast('Escolha o cliente (F7) para vender em conta a receber.', 'info');
+      setIsCustomerPickerOpen(true);
+      return;
+    }
+
     const change = paymentMethod === 'dinheiro' ? Math.max(0, cashNum - cartTotal) : 0;
+
+    const addr = selectedCustomer?.address;
+    const customerAddressText = addr
+      ? [
+          [addr.street, addr.number].filter(Boolean).join(', ') + (addr.complement ? ` ${addr.complement}` : ''),
+          addr.neighborhood,
+          [addr.city, addr.state].filter(Boolean).join('/')
+        ]
+          .map((part) => part.trim())
+          .filter(Boolean)
+          .join(' - ')
+      : '';
 
     const now = new Date();
     const formattedDate = `${now.toLocaleDateString('pt-BR')} ${now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
@@ -839,6 +857,7 @@ export default function PdvScreen({
       change: paymentMethod === 'dinheiro' ? change : undefined,
       customerId: selectedCustomerId,
       customerName: selectedCustomer?.name,
+      ...(customerAddressText ? { customerAddress: customerAddressText } : {}),
       operatorName: 'Carlos Oliveira',
       status: 'concluida'
     };
@@ -997,16 +1016,20 @@ export default function PdvScreen({
 
       // Pagamento: F1 Dinheiro, F2 Pix, F3 Débito, F4 Crédito, F7 Cliente
       if (isCheckoutOpen && !isCancelConfirmOpen && !isCustomerPickerOpen && !isQuickAddCustomerOpen) {
-        const metodos: Record<string, 'dinheiro' | 'pix' | 'debito' | 'credito'> = {
+        const metodos: Record<string, PaymentMethodType> = {
           F1: 'dinheiro',
           F2: 'pix',
           F3: 'debito',
-          F4: 'credito'
+          F4: 'credito',
+          F6: 'conta_receber'
         };
         if (metodos[e.key]) {
           e.preventDefault();
           e.stopPropagation();
           setPaymentMethod(metodos[e.key]);
+          if (metodos[e.key] === 'conta_receber' && !selectedCustomer) {
+            setIsCustomerPickerOpen(true);
+          }
           return;
         }
         if (e.key === 'F7') {
@@ -1111,6 +1134,10 @@ export default function PdvScreen({
         if (e.key === '2') setPaymentMethod('pix');
         if (e.key === '3') setPaymentMethod('debito');
         if (e.key === '4') setPaymentMethod('credito');
+        if (e.key === '5') {
+          setPaymentMethod('conta_receber');
+          if (!selectedCustomer) setIsCustomerPickerOpen(true);
+        }
         return;
       }
 
@@ -2259,7 +2286,7 @@ export default function PdvScreen({
                   Escolha a forma de pagamento:
                 </label>
 
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
                   <button
                     type="button"
                     onClick={() => setPaymentMethod('dinheiro')}
@@ -2314,6 +2341,23 @@ export default function PdvScreen({
                     <span className="material-symbols-outlined text-[32px]">credit_card_heart</span>
                     <span className="text-base">Crédito (F4)</span>
                     <span className="text-xs opacity-60 font-mono">[4]</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPaymentMethod('conta_receber');
+                      if (!selectedCustomer) setIsCustomerPickerOpen(true);
+                    }}
+                    className={`p-4 rounded-xl border-2 flex flex-col items-center justify-center gap-2 cursor-pointer transition-all ${
+                      paymentMethod === 'conta_receber'
+                        ? 'border-emerald-600 bg-emerald-50/70 text-emerald-800 font-black shadow-sm'
+                        : 'border-slate-200 hover:border-slate-300 text-slate-700 font-bold'
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-[32px]">receipt_long</span>
+                    <span className="text-base">Conta a receber (F6)</span>
+                    <span className="text-xs opacity-60 font-mono">[5]</span>
                   </button>
                 </div>
               </div>
@@ -2402,6 +2446,17 @@ export default function PdvScreen({
                       Peça ao cliente para ler o código acima com o aplicativo do banco
                     </span>
                   </div>
+                </div>
+              )}
+
+              {paymentMethod === 'conta_receber' && (
+                <div className="bg-amber-50 border border-amber-200 rounded-2xl p-5 text-center space-y-1">
+                  <h4 className="text-lg font-bold text-amber-900">Venda para pagar depois (conta a receber)</h4>
+                  <p className="text-sm text-amber-800">
+                    {selectedCustomer
+                      ? `Cliente: ${selectedCustomer.name}. O valor fica registrado na compra dela.`
+                      : 'Escolha o cliente com F7 para continuar.'}
+                  </p>
                 </div>
               )}
 

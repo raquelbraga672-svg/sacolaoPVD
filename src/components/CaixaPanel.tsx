@@ -25,7 +25,8 @@ const PAYMENT_LABELS: Record<PaymentMethodType, string> = {
   dinheiro: 'Dinheiro',
   pix: 'Pix',
   debito: 'Cartão Débito',
-  credito: 'Cartão Crédito'
+  credito: 'Cartão Crédito',
+  conta_receber: 'Conta a receber'
 };
 
 const MOVEMENT_TYPE_CONFIG: Record<
@@ -91,6 +92,7 @@ export default function CaixaPanel({
         pixSales: 0,
         debitSales: 0,
         creditSales: 0,
+        receivableSales: 0,
         totalSalesAllMethods: 0,
         totalSuprimentos: 0,
         totalSangrias: 0,
@@ -102,6 +104,7 @@ export default function CaixaPanel({
     let pixSales = 0;
     let debitSales = 0;
     let creditSales = 0;
+    let receivableSales = 0;
     let totalSuprimentos = 0;
     let totalSangrias = 0;
 
@@ -111,6 +114,7 @@ export default function CaixaPanel({
         else if (mov.paymentMethod === 'pix') pixSales += mov.amount;
         else if (mov.paymentMethod === 'debito') debitSales += mov.amount;
         else if (mov.paymentMethod === 'credito') creditSales += mov.amount;
+        else if (mov.paymentMethod === 'conta_receber') receivableSales += mov.amount;
       } else if (mov.type === 'suprimento') {
         totalSuprimentos += mov.amount;
       } else if (mov.type === 'sangria') {
@@ -118,7 +122,7 @@ export default function CaixaPanel({
       }
     });
 
-    const totalSalesAllMethods = cashSales + pixSales + debitSales + creditSales;
+    const totalSalesAllMethods = cashSales + pixSales + debitSales + creditSales + receivableSales;
     const expectedCashDrawer =
       activeCashSession.openingBalance + cashSales + totalSuprimentos - totalSangrias;
 
@@ -127,6 +131,7 @@ export default function CaixaPanel({
       pixSales,
       debitSales,
       creditSales,
+      receivableSales,
       totalSalesAllMethods,
       totalSuprimentos,
       totalSangrias,
@@ -365,6 +370,12 @@ export default function CaixaPanel({
                 <span className="text-slate-600">Crédito</span>
                 <span className="font-mono font-bold tabular-nums text-slate-900">
                   {formatBRL(cashMetrics.creditSales)}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-600">Conta a receber</span>
+                <span className="font-mono font-bold tabular-nums text-slate-900">
+                  {formatBRL(cashMetrics.receivableSales)}
                 </span>
               </div>
             </div>
@@ -787,6 +798,10 @@ export default function CaixaPanel({
                 <span>
                   Crédito:{' '}
                   <strong className="font-mono">{formatBRL(cashMetrics.creditSales)}</strong>
+                </span>
+                <span>
+                  Conta a receber:{' '}
+                  <strong className="font-mono">{formatBRL(cashMetrics.receivableSales)}</strong>
                 </span>
               </div>
 

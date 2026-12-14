@@ -29,7 +29,8 @@ const PAYMENT_METHOD_LABELS: Record<PaymentMethodType, string> = {
   dinheiro: 'DINHEIRO',
   pix: 'PIX',
   debito: 'CARTÃO DÉBITO',
-  credito: 'CARTÃO CRÉDITO'
+  credito: 'CARTÃO CRÉDITO',
+  conta_receber: 'CONTA A RECEBER'
 };
 
 const money = (n: number) => (Number(n) || 0).toFixed(2).replace('.', ',');
@@ -114,13 +115,10 @@ export default function ReceiptPrintModal({
             <div className="linha" />
 
             <div className="par">
-              <span>RECIBO: {sale.saleId}</span>
+              <span>{sale.customerName ? sale.customerName.toUpperCase() : 'CONSUMIDOR NÃO IDENTIFICADO'}</span>
               <span>{shortStamp(sale.timestamp)}</span>
             </div>
             {isReprint && <div>— 2ª VIA / REIMPRESSÃO —</div>}
-            <div>
-              {sale.customerName ? `CLIENTE: ${sale.customerName.toUpperCase()}` : 'CONSUMIDOR NÃO IDENTIFICADO'}
-            </div>
 
             <div className="linha" />
 
@@ -178,6 +176,13 @@ export default function ReceiptPrintModal({
               <div>OBRIGADO E VOLTE SEMPRE!</div>
               <div style={{ fontSize: '8px' }}>Este comprovante não possui valor fiscal</div>
             </div>
+
+            {sale.customerAddress && (
+              <>
+                <div className="linha" />
+                <div>ENDEREÇO: {sale.customerAddress}</div>
+              </>
+            )}
           </div>
         </div>
 

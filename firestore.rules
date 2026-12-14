@@ -101,7 +101,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'id', 'saleId', 'date', 'timestamp', 'items', 'subtotal',
           'discount', 'total', 'paymentMethod', 'cashReceived', 'change',
-          'customerId', 'customerName', 'operatorName', 'registerSessionId',
+          'customerId', 'customerName', 'customerAddress', 'operatorName', 'registerSessionId',
           'status', 'createdByUid', 'createdAtIso'
         ])
         && isValidId(data.id)
@@ -117,12 +117,14 @@ service cloud.firestore {
           data.paymentMethod == 'dinheiro' ||
           data.paymentMethod == 'pix' ||
           data.paymentMethod == 'debito' ||
-          data.paymentMethod == 'credito'
+          data.paymentMethod == 'credito' ||
+          data.paymentMethod == 'conta_receber'
         )
         && isOptionalNumber(data, 'cashReceived')
         && isOptionalNumber(data, 'change')
         && (!('customerId' in data) || data.customerId == null || (data.customerId is string && data.customerId.size() <= 128))
         && isOptionalString(data, 'customerName', 160)
+        && isOptionalString(data, 'customerAddress', 300)
         && data.operatorName is string && data.operatorName.size() >= 1 && data.operatorName.size() <= 120
         && isOptionalString(data, 'registerSessionId', 128)
         && data.status == 'concluida'

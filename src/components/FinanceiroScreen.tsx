@@ -18,14 +18,16 @@ const PAYMENT_SHORT_LABELS: Record<PaymentMethodType, string> = {
   dinheiro: 'Dinheiro',
   pix: 'Pix',
   debito: 'Débito',
-  credito: 'Crédito'
+  credito: 'Crédito',
+  conta_receber: 'Conta a receber'
 };
 
 const PAYMENT_BADGE_CLASSES: Record<PaymentMethodType, string> = {
   dinheiro: 'bg-emerald-50 text-emerald-800 border-emerald-200',
   pix: 'bg-teal-50 text-teal-800 border-teal-200',
   debito: 'bg-sky-50 text-sky-800 border-sky-200',
-  credito: 'bg-amber-50 text-amber-800 border-amber-200'
+  credito: 'bg-amber-50 text-amber-800 border-amber-200',
+  conta_receber: 'bg-rose-50 text-rose-800 border-rose-200'
 };
 
 export default function FinanceiroScreen({
@@ -82,7 +84,8 @@ export default function FinanceiroScreen({
       dinheiro: 0,
       pix: 0,
       debito: 0,
-      credito: 0
+      credito: 0,
+      conta_receber: 0
     };
     filteredSales.forEach((s) => {
       byMethod[s.paymentMethod] += s.total;
@@ -244,7 +247,8 @@ export default function FinanceiroScreen({
               { id: 'dinheiro', label: 'Dinheiro' },
               { id: 'pix', label: 'Pix' },
               { id: 'debito', label: 'Débito' },
-              { id: 'credito', label: 'Crédito' }
+              { id: 'credito', label: 'Crédito' },
+              { id: 'conta_receber', label: 'Conta a receber' }
             ].map((opt) => (
               <button
                 key={opt.id}

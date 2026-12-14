@@ -43,7 +43,7 @@ export interface DashboardStats {
   estimatedProfit: number;
 }
 
-export type PaymentMethodType = 'dinheiro' | 'pix' | 'debito' | 'credito';
+export type PaymentMethodType = 'dinheiro' | 'pix' | 'debito' | 'credito' | 'conta_receber';
 
 export interface CustomerPurchaseItem {
   productId: string;
@@ -92,6 +92,7 @@ export interface CompletedSale {
   change?: number;
   customerId?: string | null;
   customerName?: string;
+  customerAddress?: string;
   operatorName: string;
   registerSessionId?: string;
   status: 'concluida';
