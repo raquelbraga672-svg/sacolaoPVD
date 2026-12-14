@@ -15,11 +15,32 @@ interface ReceiptPrintModalProps {
   onClose: () => void;
 }
 
+// Dados da loja que saem no topo do comprovante (edite aqui se mudar algo)
+const STORE = {
+  name: 'Sacolão Pimp',
+  place: 'Shopping das Hotaliças',
+  address: 'Euclides Barroso, 1453 - Centro CANINDÉ/CE',
+  cnpj: '19.462.202/0001-83',
+  ie: '067159435',
+  phone: '(85) 99645-0084'
+};
+
 const PAYMENT_METHOD_LABELS: Record<PaymentMethodType, string> = {
-  dinheiro: 'Dinheiro',
-  pix: 'Pix',
-  debito: 'Cartão Débito',
-  credito: 'Cartão Crédito'
+  dinheiro: 'DINHEIRO',
+  pix: 'PIX',
+  debito: 'CARTÃO DÉBITO',
+  credito: 'CARTÃO CRÉDITO'
+};
+
+const money = (n: number) => (Number(n) || 0).toFixed(2).replace('.', ',');
+
+// 1,485  |  0,97  |  1  (até 3 casas, sem zeros sobrando)
+const qty = (n: number) => String(Number((Number(n) || 0).toFixed(3))).replace('.', ',');
+
+// "14/12/2026 16:40:12" -> "14/12/26 16:40"
+const shortStamp = (ts: string) => {
+  const m = /^(\d{2}\/\d{2})\/\d{2}(\d{2})\s+(\d{2}:\d{2})/.exec(ts || '');
+  return m ? `${m[1]}/${m[2]} ${m[3]}` : ts;
 };
 
 export default function ReceiptPrintModal({
@@ -32,19 +53,32 @@ export default function ReceiptPrintModal({
 }: ReceiptPrintModalProps) {
   return (
     <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl shadow-2xl border border-slate-300 w-full max-w-lg overflow-hidden flex flex-col max-h-[92vh]">
-        {/* Tamanho do papel na impressão: bobina de 80 mm (mude para 58mm se a sua for menor) */}
-        <style>{`@media print {
-          @page { size: 80mm auto; margin: 2mm; }
-          .printable-receipt, .printable-receipt * {
-            color: #000 !important;
-            background: transparent !important;
-            font-weight: 700 !important;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
+      <div className="bg-white rounded-2xl shadow-2xl border border-slate-300 w-full max-w-md overflow-hidden flex flex-col max-h-[92vh]">
+        {/* Papel de 80 mm, letras pequenas e tudo em preto para a térmica */}
+        <style>{`
+          .recibo { width: 302px; margin: 0 auto; font-family: Arial, Helvetica, sans-serif; font-size: 11px; line-height: 1.25; color: #000; }
+          .recibo .linha { border-top: 1px dashed #000; margin: 4px 0; }
+          .recibo .cab { text-align: center; }
+          .recibo .nome { font-size: 15px; font-weight: 800; }
+          .recibo .item { display: grid; grid-template-columns: 52px 1fr 40px 44px; column-gap: 4px; align-items: start; }
+          .recibo .item .d { overflow-wrap: anywhere; }
+          .recibo .n { text-align: right; font-variant-numeric: tabular-nums; }
+          .recibo .par { display: flex; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums; }
+          .recibo .forte { font-weight: 800; }
+          @media print {
+            @page { size: 80mm auto; margin: 2mm; }
+            .printable-receipt { padding: 0 !important; }
+            .recibo { width: 100% !important; }
+            .printable-receipt, .printable-receipt * {
+              color: #000 !important;
+              background: transparent !important;
+              font-weight: 600 !important;
+              -webkit-print-color-adjust: exact;
+              print-color-adjust: exact;
+            }
+            .recibo .forte, .recibo .nome { font-weight: 800 !important; }
           }
-          .printable-receipt h3 { font-weight: 900 !important; }
-        }`}</style>
+        `}</style>
 
         {/* Header */}
         <div className="p-4 bg-emerald-700 text-white flex items-center justify-between no-print">
@@ -64,96 +98,86 @@ export default function ReceiptPrintModal({
           </button>
         </div>
 
-        {/* Printable Receipt Paper Container */}
-        <div className="printable-receipt p-6 overflow-y-auto space-y-4 font-mono text-xs bg-slate-50 border-b border-slate-200">
-          {/* Receipt Header */}
-          <div className="text-center border-b border-dashed border-slate-400 pb-3 space-y-1 font-sans">
-            <h3 className="text-2xl font-black text-slate-900 tracking-tight">Sacolão PIMP</h3>
-            <p className="text-xs text-slate-600 font-semibold uppercase">Hortifrúti e Alimentos Frescos</p>
-            <p className="text-[11px] text-slate-500">Tel: (85) 99645-0084</p>
-            <p className="text-[11px] text-slate-500 font-mono tabular-nums mt-1">
-              Data/Hora: {sale.timestamp}
-            </p>
-            {isReprint && (
-              <p className="text-[11px] font-bold text-slate-700 uppercase tracking-wider pt-0.5">
-                — 2ª Via / Reimpressão —
-              </p>
-            )}
-            {sale.customerName && (
-              <p className="text-xs font-bold text-emerald-800 mt-1">
-                Cliente: {sale.customerName}
-              </p>
-            )}
-          </div>
-
-          {/* Items List */}
-          <div className="space-y-1.5 py-1">
-            <div className="flex justify-between font-bold text-slate-700 border-b border-slate-300 pb-1">
-              <span>ITEM / DESCRIÇÃO</span>
-              <span>TOTAL</span>
+        {/* Comprovante (é isto que vai para a impressora) */}
+        <div className="printable-receipt p-4 overflow-y-auto bg-slate-50 border-b border-slate-200">
+          <div className="recibo bg-white">
+            <div className="cab">
+              <div className="nome">{STORE.name}</div>
+              <div>{STORE.place}</div>
+              <div>{STORE.address}</div>
+              <div>
+                CNPJ: {STORE.cnpj} IE: {STORE.ie}
+              </div>
+              <div>FONE: {STORE.phone}</div>
             </div>
+
+            <div className="linha" />
+
+            <div className="par">
+              <span className="forte">RECIBO: {sale.saleId}</span>
+              <span className="forte">{shortStamp(sale.timestamp)}</span>
+            </div>
+            {isReprint && <div className="forte">— 2ª VIA / REIMPRESSÃO —</div>}
+            <div>
+              {sale.customerName ? `CLIENTE: ${sale.customerName.toUpperCase()}` : 'CONSUMIDOR NÃO IDENTIFICADO'}
+            </div>
+
+            <div className="linha" />
+
+            <div className="item forte">
+              <span>QTD UN</span>
+              <span>DESCRIÇÃO</span>
+              <span className="n">UNIT.</span>
+              <span className="n">TOTAL</span>
+            </div>
+            <div className="linha" />
+
             {sale.items.map((item, i) => (
-              <div key={`${sale.id}-item-${i}`} className="flex justify-between text-slate-800 gap-3">
-                <div className="min-w-0">
-                  <span className="font-bold">
-                    {i + 1}. {item.productName}
-                  </span>
-                  <div className="text-[11px] text-slate-500 tabular-nums">
-                    {item.quantity} {item.unitType} × R$ {item.unitPrice.toFixed(2).replace('.', ',')}
-                  </div>
-                </div>
-                <span className="font-bold tabular-nums shrink-0">
-                  R$ {item.total.toFixed(2).replace('.', ',')}
+              <div key={`${sale.id}-item-${i}`} className="item">
+                <span>
+                  {qty(item.quantity)} {item.unitType === 'kg' ? 'KG' : 'UN'}
                 </span>
+                <span className="d">{item.productName.toUpperCase()}</span>
+                <span className="n">{money(item.unitPrice)}</span>
+                <span className="n">{money(item.total)}</span>
               </div>
             ))}
-          </div>
 
-          {/* Totals & Payments */}
-          <div className="border-t border-dashed border-slate-400 pt-3 space-y-1 font-sans">
-            <div className="flex justify-between text-sm">
-              <span className="text-slate-600">Subtotal:</span>
-              <span className="font-mono font-bold tabular-nums">
-                R$ {sale.subtotal.toFixed(2).replace('.', ',')}
-              </span>
+            <div className="linha" />
+
+            <div className="par">
+              <span>Total Bruto dos Itens</span>
+              <span>{money(sale.subtotal)}</span>
             </div>
-            {sale.discount > 0 && (
-              <div className="flex justify-between text-sm text-emerald-700">
-                <span>Desconto:</span>
-                <span className="font-mono font-bold tabular-nums">
-                  -R$ {sale.discount.toFixed(2).replace('.', ',')}
-                </span>
+            <div className="par">
+              <span>Desconto sobre Itens</span>
+              <span>{money(sale.discount)}</span>
+            </div>
+            <div className="par">
+              <span>Acréscimo sobre Itens</span>
+              <span>0,00</span>
+            </div>
+            <div className="par forte" style={{ fontSize: '13px' }}>
+              <span>Valor Total R$</span>
+              <span>{money(sale.total)}</span>
+            </div>
+            <div className="par">
+              <span>{PAYMENT_METHOD_LABELS[sale.paymentMethod]}</span>
+              <span>{money(sale.cashReceived !== undefined ? sale.cashReceived : sale.total)}</span>
+            </div>
+            {sale.paymentMethod === 'dinheiro' && (
+              <div className="par">
+                <span>Troco R$</span>
+                <span>{money(sale.change || 0)}</span>
               </div>
             )}
-            <div className="flex justify-between text-xl font-black text-slate-900 pt-1 border-t border-slate-300">
-              <span>TOTAL PAGO:</span>
-              <span className="font-mono text-emerald-800 tabular-nums">
-                R$ {sale.total.toFixed(2).replace('.', ',')}
-              </span>
-            </div>
 
-            <div className="text-xs text-slate-600 pt-2 space-y-0.5">
-              <p>
-                Forma de pagamento:{' '}
-                <strong className="uppercase">{PAYMENT_METHOD_LABELS[sale.paymentMethod]}</strong>
-              </p>
-              {sale.cashReceived !== undefined && (
-                <p className="tabular-nums">
-                  Valor entregue: R$ {sale.cashReceived.toFixed(2).replace('.', ',')} | Troco: R${' '}
-                  {(sale.change || 0).toFixed(2).replace('.', ',')}
-                </p>
-              )}
-            </div>
-          </div>
+            <div className="linha" />
 
-          {/* Required Legal Disclaimer */}
-          <div className="border-t-2 border-slate-300 pt-3 pb-1 text-center font-sans">
-            <p className="text-xs font-black text-slate-700 uppercase tracking-wide">
-              Este comprovante não possui valor fiscal
-            </p>
-            <p className="text-[10px] text-slate-500 mt-0.5">
-              Agradecemos a sua preferência! Volte sempre ao Sacolão PIMP.
-            </p>
+            <div className="cab">
+              <div>OBRIGADO E VOLTE SEMPRE!</div>
+              <div style={{ fontSize: '9px' }}>Este comprovante não possui valor fiscal</div>
+            </div>
           </div>
         </div>
 
