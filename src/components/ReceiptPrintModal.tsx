@@ -33,6 +33,9 @@ export default function ReceiptPrintModal({
   return (
     <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-2xl shadow-2xl border border-slate-300 w-full max-w-lg overflow-hidden flex flex-col max-h-[92vh]">
+        {/* Tamanho do papel na impressão: bobina de 80 mm (mude para 58mm se a sua for menor) */}
+        <style>{`@media print { @page { size: 80mm auto; margin: 2mm; } }`}</style>
+
         {/* Header */}
         <div className="p-4 bg-emerald-700 text-white flex items-center justify-between no-print">
           <div className="flex items-center gap-2">
@@ -57,12 +60,9 @@ export default function ReceiptPrintModal({
           <div className="text-center border-b border-dashed border-slate-400 pb-3 space-y-1 font-sans">
             <h3 className="text-2xl font-black text-slate-900 tracking-tight">Sacolão PIMP</h3>
             <p className="text-xs text-slate-600 font-semibold uppercase">Hortifrúti e Alimentos Frescos</p>
-            <p className="text-[11px] text-slate-500">Matriz Centro • Tel: (11) 3456-7890</p>
+            <p className="text-[11px] text-slate-500">Tel: (85) 99645-0084</p>
             <p className="text-[11px] text-slate-500 font-mono tabular-nums mt-1">
               Data/Hora: {sale.timestamp}
-            </p>
-            <p className="text-[11px] text-slate-500 font-mono tabular-nums">
-              Controle: {sale.saleId} · Operador: {sale.operatorName}
             </p>
             {isReprint && (
               <p className="text-[11px] font-bold text-slate-700 uppercase tracking-wider pt-0.5">
