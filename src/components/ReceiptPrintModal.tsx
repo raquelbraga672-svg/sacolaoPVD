@@ -56,15 +56,15 @@ export default function ReceiptPrintModal({
       <div className="bg-white rounded-2xl shadow-2xl border border-slate-300 w-full max-w-md overflow-hidden flex flex-col max-h-[92vh]">
         {/* Papel de 80 mm, letras pequenas e tudo em preto para a térmica */}
         <style>{`
-          .recibo { width: 302px; margin: 0 auto; font-family: Arial, Helvetica, sans-serif; font-size: 11px; line-height: 1.25; color: #000; }
+          .recibo { width: 302px; margin: 0 auto; font-family: Arial, Helvetica, sans-serif; font-size: 10px; line-height: 1.25; color: #000; }
           .recibo .linha { border-top: 1px dashed #000; margin: 4px 0; }
           .recibo .cab { text-align: center; }
-          .recibo .nome { font-size: 15px; font-weight: 800; }
-          .recibo .item { display: grid; grid-template-columns: 52px 1fr 40px 44px; column-gap: 4px; align-items: start; }
+          .recibo .nome { font-size: 13px; font-weight: 700; }
+          .recibo .item { display: grid; grid-template-columns: 46px 1fr 36px 40px; column-gap: 4px; align-items: start; }
           .recibo .item .d { overflow-wrap: anywhere; }
           .recibo .n { text-align: right; font-variant-numeric: tabular-nums; }
           .recibo .par { display: flex; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums; }
-          .recibo .forte { font-weight: 800; }
+          .recibo .forte { font-weight: 700; }
           @media print {
             @page { size: 80mm auto; margin: 2mm; }
             .printable-receipt { padding: 0 !important; }
@@ -72,11 +72,11 @@ export default function ReceiptPrintModal({
             .printable-receipt, .printable-receipt * {
               color: #000 !important;
               background: transparent !important;
-              font-weight: 600 !important;
+              font-weight: 400 !important;
               -webkit-print-color-adjust: exact;
               print-color-adjust: exact;
             }
-            .recibo .forte, .recibo .nome { font-weight: 800 !important; }
+            .recibo .forte, .recibo .nome { font-weight: 700 !important; }
           }
         `}</style>
 
@@ -114,10 +114,10 @@ export default function ReceiptPrintModal({
             <div className="linha" />
 
             <div className="par">
-              <span className="forte">RECIBO: {sale.saleId}</span>
-              <span className="forte">{shortStamp(sale.timestamp)}</span>
+              <span>RECIBO: {sale.saleId}</span>
+              <span>{shortStamp(sale.timestamp)}</span>
             </div>
-            {isReprint && <div className="forte">— 2ª VIA / REIMPRESSÃO —</div>}
+            {isReprint && <div>— 2ª VIA / REIMPRESSÃO —</div>}
             <div>
               {sale.customerName ? `CLIENTE: ${sale.customerName.toUpperCase()}` : 'CONSUMIDOR NÃO IDENTIFICADO'}
             </div>
@@ -157,7 +157,7 @@ export default function ReceiptPrintModal({
               <span>Acréscimo sobre Itens</span>
               <span>0,00</span>
             </div>
-            <div className="par forte" style={{ fontSize: '13px' }}>
+            <div className="par forte" style={{ fontSize: '12px' }}>
               <span>Valor Total R$</span>
               <span>{money(sale.total)}</span>
             </div>
@@ -176,7 +176,7 @@ export default function ReceiptPrintModal({
 
             <div className="cab">
               <div>OBRIGADO E VOLTE SEMPRE!</div>
-              <div style={{ fontSize: '9px' }}>Este comprovante não possui valor fiscal</div>
+              <div style={{ fontSize: '8px' }}>Este comprovante não possui valor fiscal</div>
             </div>
           </div>
         </div>
