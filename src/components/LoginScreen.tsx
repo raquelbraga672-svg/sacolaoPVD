@@ -36,7 +36,7 @@ function mapAuthError(code?: string): string {
 }
 
 export default function LoginScreen({ isOnline }: LoginScreenProps) {
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [mode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   const [confirmPassword, setConfirmPassword] = useState<string>('');
@@ -132,38 +132,7 @@ export default function LoginScreen({ isOnline }: LoginScreenProps) {
 
         {/* Mode Switch */}
         <div className="px-7 pt-5">
-          <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl">
-            <button
-              type="button"
-              onClick={() => {
-                setMode('login');
-                setErrorMsg(null);
-                setInfoMsg(null);
-              }}
-              className={`py-2 rounded-lg text-xs font-black uppercase tracking-wider cursor-pointer transition-all ${
-                mode === 'login'
-                  ? 'bg-white text-emerald-800 shadow-sm'
-                  : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              Entrar
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode('register');
-                setErrorMsg(null);
-                setInfoMsg(null);
-              }}
-              className={`py-2 rounded-lg text-xs font-black uppercase tracking-wider cursor-pointer transition-all ${
-                mode === 'register'
-                  ? 'bg-white text-emerald-800 shadow-sm'
-                  : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              Criar Conta
-            </button>
-          </div>
+          
         </div>
 
         <form onSubmit={handleSubmit} className="p-7 pt-5 space-y-4">
