@@ -630,7 +630,7 @@ function SacolaoAppContent() {
       )}
 
       {/* DISCREET ONLINE / OFFLINE TOP STATUS PILL ON NON-PDV TABS */}
-      {activeTab !== 'pdv' && (
+      {activeTab !== 'pdv' && (!isOnline || hasPendingSync) && (
         <div className="fixed top-4 right-4 z-40">
           <div
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border shadow-sm backdrop-blur-sm ${

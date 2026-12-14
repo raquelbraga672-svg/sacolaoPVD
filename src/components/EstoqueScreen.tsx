@@ -29,8 +29,8 @@ interface ProductFormState {
   active: boolean;
 }
 
-const CATEGORIES = ['Todos', 'Frutas', 'Verduras', 'Legumes', 'Laticínios', 'Hortifruti'];
-const FORM_CATEGORIES = ['Frutas', 'Verduras', 'Legumes', 'Laticínios', 'Hortifruti'];
+const DEFAULT_CATEGORIES = ['Frutas', 'Verduras', 'Legumes', 'Laticínios', 'Hortifruti'];
+const NEW_CATEGORY_VALUE = '__nova_categoria__';
 
 export default function EstoqueScreen({
   products,
@@ -40,6 +40,16 @@ export default function EstoqueScreen({
 }: EstoqueScreenProps) {
   const [search, setSearch] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('Todos');
+  const [newCategoryText, setNewCategoryText] = useState<string>('');
+
+  // Categorias: as padrão + todas que já existem nos produtos (inclui as criadas por você)
+  const FORM_CATEGORIES = useMemo(() => {
+    const extras = Array.from(
+      new Set(products.map((p) => (p.category || '').trim()).filter((c) => c && !DEFAULT_CATEGORIES.includes(c)))
+    ).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    return [...DEFAULT_CATEGORIES, ...extras];
+  }, [products]);
+  const CATEGORIES = useMemo(() => ['Todos', ...FORM_CATEGORIES], [FORM_CATEGORIES]);
 
   // Modal states
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
@@ -111,6 +121,7 @@ export default function EstoqueScreen({
   const openAddModal = () => {
     const nextCode = computeNextSequentialPreview();
 
+    setNewCategoryText('');
     setEditingProduct(null);
     setFormState({
       code: nextCode,
@@ -121,9 +132,9 @@ export default function EstoqueScreen({
       barcode: '',
       aiClassName: '',
       unitType: 'kg',
-      pricePerKg: '10.00',
-      averageUnitPrice: '1.50',
-      supplier: 'Parceiro Agrícola Local',
+      pricePerKg: '',
+      averageUnitPrice: '',
+      supplier: '',
       expiration: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
       active: true
     });
@@ -131,12 +142,13 @@ export default function EstoqueScreen({
   };
 
   const openEditModal = (prod: Product) => {
+    setNewCategoryText('');
     setEditingProduct(prod);
     setFormState({
       code: prod.code || '',
       autoSequentialCode: false,
       name: prod.name,
-      category: FORM_CATEGORIES.includes(prod.category) ? prod.category : 'Hortifruti',
+      category: prod.category || 'Hortifruti',
       sku: prod.sku,
       barcode: prod.barcode || '',
       aiClassName: prod.aiClassName || '',
@@ -177,8 +189,12 @@ export default function EstoqueScreen({
       return;
     }
 
-    if (!formState.sku.trim()) {
-      onToast('O SKU interno é obrigatório!', 'info');
+    const finalCategory =
+      formState.category === NEW_CATEGORY_VALUE
+        ? newCategoryText.trim().slice(0, 60)
+        : formState.category;
+    if (!finalCategory) {
+      onToast('Digite o nome da nova categoria.', 'info');
       return;
     }
 
@@ -189,8 +205,8 @@ export default function EstoqueScreen({
       id: editingProduct ? editingProduct.id : `prod-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       code: trimmedCode,
       name: formState.name.trim(),
-      category: formState.category,
-      sku: formState.sku.trim(),
+      category: finalCategory,
+      sku: formState.sku.trim() || `SKU-${trimmedCode || Date.now()}`,
       barcode: formState.barcode.trim() || undefined,
       aiClassName: formState.aiClassName.trim() || undefined,
       pricePerKg: parsedKgPrice,
@@ -242,7 +258,7 @@ export default function EstoqueScreen({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full pl-12 pr-10 h-12 bg-white rounded-xl border border-outline-variant/50 focus:border-primary focus:ring-4 focus:ring-primary/15 transition-all text-sm outline-none shadow-sm font-sans"
-            placeholder="Buscar por código, nome, categoria ou SKU..."
+            placeholder="Buscar por código, nome ou categoria..."
           />
           {search && (
             <button
@@ -378,24 +394,11 @@ export default function EstoqueScreen({
                           {prod.name}
                         </div>
                         <div className="text-xs text-on-surface-variant flex items-center gap-1.5 mt-0.5 flex-wrap">
-                          <span className="font-mono">{prod.sku}</span>
                           {prod.barcode && (
-                            <>
-                              <span aria-hidden="true">·</span>
-                              <span className="font-mono">Cód. Barras: {prod.barcode}</span>
-                            </>
+                            <span className="font-mono">Cód. Barras: {prod.barcode}</span>
                           )}
                           {prod.aiClassName && (
-                            <>
-                              <span aria-hidden="true">·</span>
-                              <span className="text-emerald-700 font-semibold">IA: {prod.aiClassName}</span>
-                            </>
-                          )}
-                          {prod.supplier && (
-                            <>
-                              <span aria-hidden="true">·</span>
-                              <span className="truncate max-w-[220px]">{prod.supplier}</span>
-                            </>
+                            <span className="text-emerald-700 font-semibold">IA: {prod.aiClassName}</span>
                           )}
                           <span className="sm:hidden" aria-hidden="true">·</span>
                           <span className="sm:hidden">{prod.category}</span>
@@ -558,22 +561,19 @@ export default function EstoqueScreen({
                     {FORM_CATEGORIES.map(cat => (
                       <option key={cat} value={cat}>{cat}</option>
                     ))}
+                    <option value={NEW_CATEGORY_VALUE}>+ Criar nova categoria...</option>
                   </select>
-                </div>
-
-                {/* Código Interno / SKU */}
-                <div className="space-y-1">
-                  <label className="block font-sans text-xs font-bold text-on-surface-variant uppercase tracking-wider">
-                    Código Interno (SKU) *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formState.sku}
-                    onChange={(e) => setFormState(prev => ({ ...prev, sku: e.target.value }))}
-                    className="w-full bg-white border border-outline-variant rounded-xl px-3.5 py-2.5 font-mono text-sm text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/15 outline-none"
-                    placeholder="Ex: SKU-8829-GALA"
-                  />
+                  {formState.category === NEW_CATEGORY_VALUE && (
+                    <input
+                      type="text"
+                      autoFocus
+                      maxLength={60}
+                      value={newCategoryText}
+                      onChange={(e) => setNewCategoryText(e.target.value)}
+                      className="w-full mt-2 bg-white border border-outline-variant rounded-xl px-3.5 py-2.5 font-sans text-sm text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/15 outline-none"
+                      placeholder="Nome da nova categoria (ex: Temperos)"
+                    />
+                  )}
                 </div>
 
                 {/* Código de Barras */}
@@ -635,7 +635,8 @@ export default function EstoqueScreen({
                   </div>
                 </div>
 
-                {/* Preço por KG */}
+                {/* Preço por KG (só quando a venda é por peso) */}
+                {formState.unitType === 'kg' && (
                 <div className="space-y-1">
                   <label className="block font-sans text-xs font-bold text-on-surface-variant uppercase tracking-wider">
                     Preço por KG (R$)
@@ -644,13 +645,17 @@ export default function EstoqueScreen({
                     type="number"
                     step="0.01"
                     min="0"
+                    placeholder="0,00"
                     value={formState.pricePerKg}
                     onChange={(e) => setFormState(prev => ({ ...prev, pricePerKg: e.target.value }))}
                     className="w-full bg-white border border-outline-variant rounded-xl px-3.5 py-2.5 font-mono text-sm text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/15 outline-none"
                   />
                 </div>
+                )}
 
-                {/* Preço por Unidade */}
+                {/* Preço por Unidade (só quando a venda é por unidade) */}
+                {formState.unitType === 'un' && (
+
                 <div className="space-y-1">
                   <label className="block font-sans text-xs font-bold text-on-surface-variant uppercase tracking-wider">
                     Preço por Unidade (R$)
@@ -659,25 +664,13 @@ export default function EstoqueScreen({
                     type="number"
                     step="0.01"
                     min="0"
+                    placeholder="0,00"
                     value={formState.averageUnitPrice}
                     onChange={(e) => setFormState(prev => ({ ...prev, averageUnitPrice: e.target.value }))}
                     className="w-full bg-white border border-outline-variant rounded-xl px-3.5 py-2.5 font-mono text-sm text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/15 outline-none"
                   />
                 </div>
-
-                {/* Fornecedor */}
-                <div className="space-y-1">
-                  <label className="block font-sans text-xs font-bold text-on-surface-variant uppercase tracking-wider">
-                    Fornecedor
-                  </label>
-                  <input
-                    type="text"
-                    value={formState.supplier}
-                    onChange={(e) => setFormState(prev => ({ ...prev, supplier: e.target.value }))}
-                    className="w-full bg-white border border-outline-variant rounded-xl px-3.5 py-2.5 font-sans text-sm text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/15 outline-none"
-                    placeholder="Ex: Fazenda Sol Nascente Ltda"
-                  />
-                </div>
+                )}
 
                 {/* Validade */}
                 <div className="space-y-1">
