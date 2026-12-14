@@ -82,6 +82,7 @@ export default function PdvScreen({
   // Unified top search bar (code, SKU, barcode, or product name)
   const [topSearchQuery, setTopSearchQuery] = useState<string>('');
   const topSearchQueryRef = useRef<string>('');
+  const receiptOpenedAtRef = useRef<number>(0);
   const [isTopSearchDropdownOpen, setIsTopSearchDropdownOpen] = useState<boolean>(false);
   const [activeSuggestionIdx, setActiveSuggestionIdx] = useState<number>(0);
   const topSearchInputRef = useRef<HTMLInputElement>(null);
@@ -850,6 +851,7 @@ export default function PdvScreen({
     setIsCheckoutOpen(false);
     setDiscountPercent(0);
     setSelectedCustomerId(null);
+    receiptOpenedAtRef.current = Date.now();
     setCompletedReceipt(completedSale);
   };
 
@@ -973,6 +975,61 @@ export default function PdvScreen({
             return;
           }
         }
+        return;
+      }
+
+      // Venda finalizada (comprovante): Enter = nova venda, F8 ou P = imprimir
+      if (completedReceipt && !isCustomerPickerOpen && !isQuickAddCustomerOpen) {
+        if (e.key === 'F8' || ((e.key === 'p' || e.key === 'P') && !e.ctrlKey && !e.metaKey && !e.altKey)) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (!e.repeat) window.print();
+          return;
+        }
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          e.stopPropagation();
+          if (e.repeat || Date.now() - receiptOpenedAtRef.current < 600) return;
+          setCompletedReceipt(null);
+          return;
+        }
+      }
+
+      // Pagamento: F1 Dinheiro, F2 Pix, F3 Débito, F4 Crédito, F7 Cliente
+      if (isCheckoutOpen && !isCancelConfirmOpen && !isCustomerPickerOpen && !isQuickAddCustomerOpen) {
+        const metodos: Record<string, 'dinheiro' | 'pix' | 'debito' | 'credito'> = {
+          F1: 'dinheiro',
+          F2: 'pix',
+          F3: 'debito',
+          F4: 'credito'
+        };
+        if (metodos[e.key]) {
+          e.preventDefault();
+          e.stopPropagation();
+          setPaymentMethod(metodos[e.key]);
+          return;
+        }
+        if (e.key === 'F7') {
+          e.preventDefault();
+          e.stopPropagation();
+          setIsCustomerPickerOpen(true);
+          return;
+        }
+      }
+
+      // F7 na tela principal -> escolher cliente
+      if (
+        e.key === 'F7' &&
+        !isCheckoutOpen &&
+        !isCancelConfirmOpen &&
+        !isSettingsOpen &&
+        !completedReceipt &&
+        !isCustomerPickerOpen &&
+        !isQuickAddCustomerOpen
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsCustomerPickerOpen(true);
         return;
       }
 
@@ -1391,7 +1448,7 @@ export default function PdvScreen({
               >
                 <span className="material-symbols-outlined text-[16px]">person</span>
                 <span className="max-w-[160px] truncate">
-                  {selectedCustomer ? selectedCustomer.name : 'Vincular cliente'}
+                  {selectedCustomer ? selectedCustomer.name : 'Vincular cliente'} (F7)
                 </span>
               </button>
 
@@ -1516,7 +1573,7 @@ export default function PdvScreen({
                 title="Cancelar venda (Delete)"
               >
                 <span className="material-symbols-outlined text-[24px]">close</span>
-                <span>Cancelar venda</span>
+                <span>Cancelar venda (Delete)</span>
               </button>
 
               <button
@@ -1530,7 +1587,7 @@ export default function PdvScreen({
                 title="Finalizar venda (F12)"
               >
                 <span className="material-symbols-outlined text-[24px]">payments</span>
-                <span>Finalizar venda</span>
+                <span>Finalizar venda (F12)</span>
               </button>
             </div>
           </div>
@@ -2111,7 +2168,7 @@ export default function PdvScreen({
                 onClick={handleConfirmCancel}
                 className="py-3 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-base cursor-pointer shadow-md"
               >
-                Sim, cancelar
+                Sim, cancelar (Enter)
               </button>
             </div>
           </div>
@@ -2181,7 +2238,7 @@ export default function PdvScreen({
                     onClick={() => setIsCustomerPickerOpen(true)}
                     className="px-3.5 py-2 rounded-xl bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300 text-xs font-bold cursor-pointer transition-colors"
                   >
-                    {selectedCustomer ? 'Trocar Cliente' : 'Selecionar Cliente'}
+                    {selectedCustomer ? 'Trocar Cliente' : 'Selecionar Cliente'} (F7)
                   </button>
                   {selectedCustomer && (
                     <button
@@ -2213,7 +2270,7 @@ export default function PdvScreen({
                     }`}
                   >
                     <span className="material-symbols-outlined text-[32px]">payments</span>
-                    <span className="text-base">Dinheiro</span>
+                    <span className="text-base">Dinheiro (F1)</span>
                     <span className="text-xs opacity-60 font-mono">[1]</span>
                   </button>
 
@@ -2227,7 +2284,7 @@ export default function PdvScreen({
                     }`}
                   >
                     <span className="material-symbols-outlined text-[32px]">qr_code_2</span>
-                    <span className="text-base">Pix</span>
+                    <span className="text-base">Pix (F2)</span>
                     <span className="text-xs opacity-60 font-mono">[2]</span>
                   </button>
 
@@ -2241,7 +2298,7 @@ export default function PdvScreen({
                     }`}
                   >
                     <span className="material-symbols-outlined text-[32px]">credit_card</span>
-                    <span className="text-base">Débito</span>
+                    <span className="text-base">Débito (F3)</span>
                     <span className="text-xs opacity-60 font-mono">[3]</span>
                   </button>
 
@@ -2255,7 +2312,7 @@ export default function PdvScreen({
                     }`}
                   >
                     <span className="material-symbols-outlined text-[32px]">credit_card_heart</span>
-                    <span className="text-base">Crédito</span>
+                    <span className="text-base">Crédito (F4)</span>
                     <span className="text-xs opacity-60 font-mono">[4]</span>
                   </button>
                 </div>
@@ -2380,7 +2437,7 @@ export default function PdvScreen({
                 className="py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-base cursor-pointer shadow-md flex items-center justify-center gap-2"
               >
                 <span className="material-symbols-outlined">check_circle</span>
-                <span>Confirmar pagamento</span>
+                <span>Confirmar pagamento (Enter)</span>
               </button>
             </div>
 
@@ -2395,7 +2452,7 @@ export default function PdvScreen({
         <ReceiptPrintModal
           sale={completedReceipt}
           title="Venda Finalizada com Sucesso!"
-          closeLabel="Nova venda"
+          closeLabel="Nova venda (Enter)"
           closeIcon="add"
           onClose={() => setCompletedReceipt(null)}
         />

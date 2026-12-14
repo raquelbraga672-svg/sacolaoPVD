@@ -189,7 +189,7 @@ export default function ReceiptPrintModal({
             className="py-3 px-4 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-800 font-bold text-base flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
           >
             <span className="material-symbols-outlined text-[20px]">print</span>
-            <span>Imprimir</span>
+            <span>Imprimir (F8)</span>
           </button>
 
           <button
