@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trazer produtos do site para o PDV</title>
+<style>
+  :root { --verde:#0f6b3a; --verde-claro:#e7f4ec; --borda:#cfd8d2; --texto:#18241d; --cinza:#5b6a61; --aviso:#fff4d6; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, Segoe UI, Arial, sans-serif; color: var(--texto); margin: 0; padding: 24px; background: #f6f8f6; }
+  main { max-width: 980px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  p { line-height: 1.5; margin: 6px 0 14px; color: var(--cinza); }
+  button { font: inherit; font-weight: 700; padding: 12px 20px; border-radius: 10px; border: 0; cursor: pointer; background: var(--verde); color: #fff; }
+  button.sec { background: #fff; color: var(--verde); border: 1px solid var(--verde); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  #status { margin: 14px 0; padding: 12px 14px; border-radius: 10px; background: var(--verde-claro); display: none; }
+  #status.erro { background: #fde4e1; color: #7a1b12; }
+  .barra { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 14px 0; }
+  .tabela { overflow-x: auto; background: #fff; border: 1px solid var(--borda); border-radius: 12px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid #edf1ee; white-space: nowrap; }
+  th { background: #f0f4f1; position: sticky; top: 0; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .aviso { background: var(--aviso); border-radius: 10px; padding: 10px 14px; font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Trazer produtos do site para o PDV</h1>
+  <p>Esta página lê os produtos que estão no seu site (Sacolão PIMP) e monta um arquivo de backup no formato do PDV. Ela só lê, não muda nada no site. Depois você importa o arquivo no PDV, em Exportar / Importar Dados.</p>
+
+  <div class="barra">
+    <button id="btnBuscar">1. Buscar produtos do site</button>
+    <button id="btnBaixar" class="sec" disabled>2. Baixar arquivo para o PDV</button>
+  </div>
+
+  <div id="status"></div>
+  <div id="aviso" class="aviso" style="display:none"></div>
+
+  <div class="tabela" id="area" style="display:none; margin-top:14px">
+    <table>
+      <thead>
+        <tr><th><input type="checkbox" id="todos" checked title="Marcar ou desmarcar todos"></th><th>Código no PDV</th><th>Nome</th><th>Categoria</th><th>Vendido por</th><th style="text-align:right">Preço (R$)</th></tr>
+      </thead>
+      <tbody id="linhas"></tbody>
+    </table>
+  </div>
+</main>
+
+<script>
+(function () {
+  var PROJETO = "sacolao-f7cfe";
+  var BASE = "https://firestore.googleapis.com/v1/projects/" + PROJETO + "/databases/(default)/documents/products";
+  var produtos = [];
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  function mostrar(msg, erro) {
+    var s = $("status");
+    s.style.display = "block";
+    s.className = erro ? "erro" : "";
+    s.textContent = msg;
+  }
+
+  // Converte um valor do formato do Firestore (stringValue, doubleValue...) em valor simples
+  function valor(v) {
+    if (!v) return undefined;
+    if ("stringValue" in v) return v.stringValue;
+    if ("integerValue" in v) return Number(v.integerValue);
+    if ("doubleValue" in v) return Number(v.doubleValue);
+    if ("booleanValue" in v) return v.booleanValue;
+    return undefined;
+  }
+
+  async function buscarTudo() {
+    var todos = [], token = "";
+    do {
+      var url = BASE + "?pageSize=100" +
+        "&mask.fieldPaths=id&mask.fieldPaths=name&mask.fieldPaths=category&mask.fieldPaths=price" +
+        "&mask.fieldPaths=priceUnit&mask.fieldPaths=saleType&mask.fieldPaths=allowedUnits" +
+        "&mask.fieldPaths=displayOrder&mask.fieldPaths=stock" +
+        (token ? "&pageToken=" + encodeURIComponent(token) : "");
+      var r = await fetch(url);
+      if (!r.ok) throw new Error("O site respondeu com erro " + r.status);
+      var j = await r.json();
+      (j.documents || []).forEach(function (d) {
+        var f = d.fields || {};
+        var idDoc = d.name.split("/").pop();
+        todos.push({
+          idSite: valor(f.id) || idDoc,
+          nome: String(valor(f.name) || "").trim(),
+          categoria: String(valor(f.category) || "Hortifruti").trim(),
+          preco: Number(valor(f.price)) || 0,
+          precoUnidade: Number(valor(f.priceUnit)) || 0,
+          tipo: String(valor(f.saleType) || "").toUpperCase(),
+          permitidas: String(valor(f.allowedUnits) || "").toUpperCase(),
+          ordem: Number(valor(f.displayOrder)),
+          estoque: Number(valor(f.stock))
+        });
+      });
+      token = j.nextPageToken || "";
+    } while (token);
+    return todos;
+  }
+
+  function converter(lista) {
+    lista.sort(function (a, b) {
+      var oa = isNaN(a.ordem) ? 1e9 : a.ordem, ob = isNaN(b.ordem) ? 1e9 : b.ordem;
+      return oa - ob || a.nome.localeCompare(b.nome, "pt-BR");
+    });
+    return lista.filter(function (p) { return p.nome; }).map(function (p, i) {
+      var porUnidade = p.tipo === "UNI" || p.tipo === "UN" || p.tipo === "UNIDADE";
+      var preco = porUnidade ? (p.precoUnidade || p.preco) : p.preco;
+      var codigo = (i + 1 < 1000) ? String(i + 1).padStart(3, "0") : String(i + 1);
+      return { incluir: true, codigo: codigo, idSite: p.idSite, nome: p.nome, categoria: p.categoria,
+               porUnidade: porUnidade, preco: preco };
+    });
+  }
+
+  function desenhar() {
+    var corpo = $("linhas");
+    corpo.innerHTML = "";
+    produtos.forEach(function (p, i) {
+      var tr = document.createElement("tr");
+      var cel = function (txt, cls) { var td = document.createElement("td"); td.textContent = txt; if (cls) td.className = cls; return td; };
+      var td0 = document.createElement("td");
+      var cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = p.incluir;
+      cb.addEventListener("change", function () { p.incluir = cb.checked; atualizarBotao(); });
+      td0.appendChild(cb); tr.appendChild(td0);
+      tr.appendChild(cel(p.codigo));
+      tr.appendChild(cel(p.nome));
+      tr.appendChild(cel(p.categoria));
+      tr.appendChild(cel(p.porUnidade ? "Unidade" : "Quilo (kg)"));
+      tr.appendChild(cel(p.preco.toFixed(2).replace(".", ","), "num"));
+      corpo.appendChild(tr);
+    });
+    $("area").style.display = "block";
+    atualizarBotao();
+  }
+
+  function atualizarBotao() {
+    var n = produtos.filter(function (p) { return p.incluir; }).length;
+    $("btnBaixar").disabled = n === 0;
+    $("btnBaixar").textContent = "2. Baixar arquivo para o PDV (" + n + " produtos)";
+  }
+
+  $("todos").addEventListener("change", function () {
+    var marcado = $("todos").checked;
+    produtos.forEach(function (p) { p.incluir = marcado; });
+    desenhar();
+  });
+
+  $("btnBuscar").addEventListener("click", async function () {
+    $("btnBuscar").disabled = true;
+    mostrar("Buscando os produtos do site...");
+    try {
+      var lista = await buscarTudo();
+      produtos = converter(lista);
+      if (!produtos.length) { mostrar("Nenhum produto encontrado no site.", true); return; }
+      mostrar(produtos.length + " produtos encontrados. Confira a tabela abaixo, desmarque o que não quiser levar e baixe o arquivo.");
+      var av = $("aviso");
+      av.style.display = "block";
+      av.textContent = "Os códigos 001, 002... foram criados na ordem em que os produtos aparecem no site. Depois da importação você pode mudar qualquer código no PDV. As fotos não são levadas, porque o PDV não usa fotos.";
+      desenhar();
+    } catch (e) {
+      mostrar("Não consegui ler o site: " + e.message + ". Se o erro continuar, me avise e eu faço outro caminho.", true);
+    } finally {
+      $("btnBuscar").disabled = false;
+    }
+  });
+
+  $("btnBaixar").addEventListener("click", function () {
+    var hoje = new Date().toISOString().split("T")[0];
+    var escolhidos = produtos.filter(function (p) { return p.incluir; });
+    var lista = escolhidos.map(function (p) {
+      return {
+        id: "site-" + String(p.idSite).replace(/[^a-zA-Z0-9_\-]/g, "-").slice(0, 100),
+        code: p.codigo,
+        name: p.nome.slice(0, 160),
+        category: (p.categoria || "Hortifruti").slice(0, 60),
+        sku: "SKU-" + p.codigo,
+        pricePerKg: p.porUnidade ? 0 : p.preco,
+        averageUnitPrice: p.porUnidade ? p.preco : 0,
+        supplier: "",
+        suggestedExpirationDate: hoje,
+        observations: "",
+        active: true,
+        freshness: 95,
+        quantity: 100,
+        unitType: p.porUnidade ? "un" : "kg",
+        status: "estavel"
+      };
+    });
+    var arquivo = { version: 1, exportedAt: new Date().toISOString(), products: lista, customers: [], sales: [] };
+    var blob = new Blob([JSON.stringify(arquivo, null, 2)], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "produtos-do-site-" + hoje + ".json";
+    document.body.appendChild(a); a.click(); a.remove();
+    mostrar("Arquivo baixado com " + lista.length + " produtos. Agora, no PDV, vá em Exportar / Importar Dados e escolha esse arquivo.");
+  });
+})();
+</script>
+</body>
+</html>
