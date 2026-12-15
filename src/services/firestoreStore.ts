@@ -520,7 +520,11 @@ export function subscribeToSystemSettings(
 }
 
 export function subscribeToCaixaSessoes(
-  onData: (active: CashRegisterSession | null, closed: CashRegisterSession[]) => void,
+  onData: (
+    active: CashRegisterSession | null,
+    closed: CashRegisterSession[],
+    openSessions: CashRegisterSession[]
+  ) => void,
   onError?: (err: Error) => void
 ): () => void {
   const path = 'caixa_sessoes';
@@ -534,7 +538,7 @@ export function subscribeToCaixaSessoes(
       const closedSessions = all
         .filter((s) => s.status === 'fechado')
         .sort((a, b) => (b.id || '').localeCompare(a.id || ''));
-      onData(openSessions[0] || null, closedSessions);
+      onData(openSessions[0] || null, closedSessions, openSessions);
     },
     (error) => {
       try {

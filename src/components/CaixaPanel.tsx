@@ -16,6 +16,9 @@ interface CaixaPanelProps {
   activeCashSession: CashRegisterSession | null;
   closedCashSessions: CashRegisterSession[];
   onOpenCashRegister: (operatorName: string, openingBalance: number) => void;
+  deviceRegister?: string;
+  onChangeDeviceRegister?: (name: string) => void;
+  openRegisterNames?: string[];
   onRegisterCashMovement: (type: 'suprimento' | 'sangria', amount: number, description: string) => void;
   onCloseCashRegister: (countedCash: number) => void;
   onToast: (msg: string, type: 'success' | 'info') => void;
@@ -65,12 +68,21 @@ export default function CaixaPanel({
   activeCashSession,
   closedCashSessions,
   onOpenCashRegister,
+  deviceRegister,
+  onChangeDeviceRegister,
+  openRegisterNames = [],
   onRegisterCashMovement,
   onCloseCashRegister,
   onToast
 }: CaixaPanelProps) {
   const [isOpenRegisterModalOpen, setIsOpenRegisterModalOpen] = useState<boolean>(false);
-  const [openOperatorName, setOpenOperatorName] = useState<string>('Carlos Oliveira');
+  const [openOperatorName, setOpenOperatorName] = useState<string>(() => {
+    try {
+      return localStorage.getItem('sacolao_operador') || '';
+    } catch {
+      return '';
+    }
+  });
   const [openBalanceInput, setOpenBalanceInput] = useState<string>('200,00');
 
   const [movementModalType, setMovementModalType] = useState<'suprimento' | 'sangria' | null>(null);
@@ -150,6 +162,11 @@ export default function CaixaPanel({
       onToast('Informe o nome do operador responsável.', 'info');
       return;
     }
+    try {
+      localStorage.setItem('sacolao_operador', openOperatorName.trim());
+    } catch {
+      /* ignora */
+    }
     onOpenCashRegister(openOperatorName.trim(), parsed);
     setIsOpenRegisterModalOpen(false);
   };
@@ -224,6 +241,25 @@ export default function CaixaPanel({
               {activeCashSession ? 'Caixa Aberto' : 'Caixa Fechado'}
             </span>
           </div>
+          {deviceRegister && onChangeDeviceRegister && (
+            <div className="flex items-center gap-2 text-xs md:text-sm text-slate-600 flex-wrap">
+              <span>Este computador é o:</span>
+              <select
+                value={deviceRegister}
+                disabled={Boolean(activeCashSession)}
+                onChange={(e) => onChangeDeviceRegister(e.target.value)}
+                className="px-2 py-1 rounded-lg border border-slate-300 bg-white font-bold text-slate-800 disabled:opacity-60"
+                title={activeCashSession ? 'Feche o caixa para trocar' : 'Escolha qual caixa é este computador'}
+              >
+                {['Caixa 01', 'Caixa 02', 'Caixa 03', 'Caixa 04'].map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                    {openRegisterNames.includes(n) && n !== deviceRegister ? ' (aberto em outro computador)' : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           {activeCashSession ? (
             <p className="text-xs md:text-sm text-slate-600">
               Operador: <strong className="text-slate-800">{activeCashSession.operatorName}</strong> ·

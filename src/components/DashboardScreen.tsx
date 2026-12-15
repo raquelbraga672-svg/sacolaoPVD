@@ -17,6 +17,9 @@ interface DashboardScreenProps {
   activeCashSession: CashRegisterSession | null;
   closedCashSessions: CashRegisterSession[];
   onOpenCashRegister: (operatorName: string, openingBalance: number) => void;
+  deviceRegister?: string;
+  onChangeDeviceRegister?: (name: string) => void;
+  openRegisterNames?: string[];
   onRegisterCashMovement: (type: 'suprimento' | 'sangria', amount: number, description: string) => void;
   onCloseCashRegister: (countedCash: number) => void;
   onNavigate: (tab: string, productId?: string | null, filterType?: string | null) => void;
@@ -29,6 +32,9 @@ export default function DashboardScreen({
   activeCashSession,
   closedCashSessions,
   onOpenCashRegister,
+  deviceRegister,
+  onChangeDeviceRegister,
+  openRegisterNames,
   onRegisterCashMovement,
   onCloseCashRegister,
   onNavigate,
@@ -111,6 +117,9 @@ export default function DashboardScreen({
         activeCashSession={activeCashSession}
         closedCashSessions={closedCashSessions}
         onOpenCashRegister={onOpenCashRegister}
+        deviceRegister={deviceRegister}
+        onChangeDeviceRegister={onChangeDeviceRegister}
+        openRegisterNames={openRegisterNames}
         onRegisterCashMovement={onRegisterCashMovement}
         onCloseCashRegister={onCloseCashRegister}
         onToast={onToast}

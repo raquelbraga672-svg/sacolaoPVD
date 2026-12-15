@@ -97,7 +97,27 @@ function SacolaoAppContent() {
   const [recebimentos, setRecebimentos] = useState<Recebimento[]>([]);
   const [recebimentosProblem, setRecebimentosProblem] = useState<boolean>(false);
   const [systemSettings, setSystemSettings] = useState<SystemSettings>(DEFAULT_SYSTEM_SETTINGS);
-  const [activeCashSession, setActiveCashSession] = useState<CashRegisterSession | null>(null);
+  const [openCashSessions, setOpenCashSessions] = useState<CashRegisterSession[]>([]);
+  // Cada computador escolhe qual caixa ele é (Caixa 01, Caixa 02...). Fica guardado neste computador.
+  const [deviceRegister, setDeviceRegister] = useState<string>(() => {
+    try {
+      return localStorage.getItem('sacolao_caixa_dispositivo') || 'Caixa 01';
+    } catch {
+      return 'Caixa 01';
+    }
+  });
+  const activeCashSession = useMemo(
+    () => openCashSessions.find((s) => s.registerNumber === deviceRegister) || null,
+    [openCashSessions, deviceRegister]
+  );
+  const handleChangeDeviceRegister = (name: string) => {
+    setDeviceRegister(name);
+    try {
+      localStorage.setItem('sacolao_caixa_dispositivo', name);
+    } catch {
+      /* sem armazenamento local: vale só até fechar o sistema */
+    }
+  };
   const [closedCashSessions, setClosedCashSessions] = useState<CashRegisterSession[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
 
@@ -149,7 +169,7 @@ function SacolaoAppContent() {
       setCustomers([]);
       setSales([]);
       setRecebimentos([]);
-      setActiveCashSession(null);
+      setOpenCashSessions([]);
       setClosedCashSessions([]);
       setSystemSettings(DEFAULT_SYSTEM_SETTINGS);
       return;
@@ -187,8 +207,8 @@ function SacolaoAppContent() {
       setSystemSettings(nextSettings);
     }, onSubError);
 
-    const unsubCaixa = subscribeToCaixaSessoes((active, closed) => {
-      setActiveCashSession(active);
+    const unsubCaixa = subscribeToCaixaSessoes((_active, closed, openList) => {
+      setOpenCashSessions(openList);
       setClosedCashSessions(closed);
     }, onSubError);
 
@@ -288,7 +308,7 @@ function SacolaoAppContent() {
     const saleWithSession: CompletedSale = {
       ...sale,
       registerSessionId: activeCashSession?.status === 'aberto' ? activeCashSession.id : undefined,
-      operatorName: user?.email || sale.operatorName || 'Operador'
+      operatorName: activeCashSession?.operatorName || user?.email || sale.operatorName || 'Operador'
     };
 
     let updatedCashSession: CashRegisterSession | null = null;
@@ -450,7 +470,7 @@ function SacolaoAppContent() {
     })}`;
     const newSession: CashRegisterSession = {
       id: `cx-${Date.now()}`,
-      registerNumber: 'Caixa 01',
+      registerNumber: deviceRegister,
       operatorName,
       status: 'aberto',
       openedAt: formattedDate,
@@ -910,6 +930,9 @@ function SacolaoAppContent() {
             activeCashSession={activeCashSession}
             closedCashSessions={closedCashSessions}
             onOpenCashRegister={handleOpenCashRegister}
+            deviceRegister={deviceRegister}
+            onChangeDeviceRegister={handleChangeDeviceRegister}
+            openRegisterNames={openCashSessions.map((s) => s.registerNumber)}
             onRegisterCashMovement={handleRegisterCashMovement}
             onCloseCashRegister={handleCloseCashRegister}
             onNavigate={handleNavigate}

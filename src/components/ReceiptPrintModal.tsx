@@ -74,10 +74,11 @@ export default function ReceiptPrintModal({
               color: #000 !important;
               background: transparent !important;
               font-weight: 400 !important;
+              -webkit-text-stroke: 0.35px #000;
               -webkit-print-color-adjust: exact;
               print-color-adjust: exact;
             }
-            .recibo .forte, .recibo .nome { font-weight: 700 !important; }
+            .recibo .forte, .recibo .nome { font-weight: 700 !important; -webkit-text-stroke: 0.5px #000; }
           }
         `}</style>
 
