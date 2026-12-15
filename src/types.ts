@@ -157,3 +157,16 @@ export interface SacolaoBackupPayload {
   };
 }
 
+// Pagamento recebido de uma cliente que comprou em "conta a receber"
+export interface Recebimento {
+  id: string;
+  customerId: string;
+  customerName: string;
+  amount: number;
+  method: 'dinheiro' | 'pix' | 'debito' | 'credito';
+  date: string;
+  timestamp: string;
+  note?: string;
+  createdByUid?: string;
+  createdAtIso?: string;
+}

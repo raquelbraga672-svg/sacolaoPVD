@@ -20,6 +20,7 @@ import {
   Customer,
   CustomerPurchase,
   Product,
+  Recebimento,
   SacolaoBackupPayload,
   SystemSettings
 } from '../types';
@@ -410,6 +411,73 @@ export function subscribeToVendas(
   );
 }
 
+// =========================================================================
+// RECEBIMENTOS (pagamentos de contas a receber)
+// =========================================================================
+export function serializeRecebimentoForFirestore(rec: Recebimento): Record<string, unknown> {
+  const method =
+    rec.method === 'pix' || rec.method === 'debito' || rec.method === 'credito' ? rec.method : 'dinheiro';
+  const docData: Record<string, unknown> = {
+    id: sanitizeDocId(rec.id, 'rec'),
+    customerId: String(rec.customerId || '').slice(0, 128),
+    customerName: String(rec.customerName || 'Cliente').slice(0, 160),
+    amount: Math.round(Math.max(0, Number(rec.amount) || 0) * 100) / 100,
+    method,
+    date: String(rec.date || new Date().toISOString().split('T')[0]).slice(0, 20),
+    timestamp: String(rec.timestamp || new Date().toLocaleString('pt-BR')).slice(0, 40),
+    createdAtIso: new Date().toISOString()
+  };
+  if (rec.note && rec.note.trim()) {
+    docData.note = rec.note.trim().slice(0, 200);
+  }
+  if (auth.currentUser?.uid) {
+    docData.createdByUid = auth.currentUser.uid;
+  }
+  return docData;
+}
+
+export function subscribeToRecebimentos(
+  onData: (items: Recebimento[]) => void,
+  onError?: (err: Error) => void
+): () => void {
+  const path = 'recebimentos';
+  const q = query(collection(db, path), limit(2000));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items = snap.docs
+        .map((d) => d.data() as Recebimento)
+        .sort((a, b) => (b.createdAtIso || b.date || '').localeCompare(a.createdAtIso || a.date || ''));
+      onData(items);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        if (onError) onError(wrapped as Error);
+      }
+    }
+  );
+}
+
+export async function saveRecebimentoInFirestore(rec: Recebimento): Promise<void> {
+  const id = sanitizeDocId(rec.id, 'rec');
+  await awaitOfflineSafeWrite(
+    setDoc(doc(db, 'recebimentos', id), serializeRecebimentoForFirestore({ ...rec, id })),
+    OperationType.WRITE,
+    `recebimentos/${id}`
+  );
+}
+
+export async function deleteRecebimentoInFirestore(id: string): Promise<void> {
+  const cleanId = sanitizeDocId(id, 'rec');
+  await awaitOfflineSafeWrite(
+    deleteDoc(doc(db, 'recebimentos', cleanId)),
+    OperationType.DELETE,
+    `recebimentos/${cleanId}`
+  );
+}
+
 export function subscribeToSystemSettings(
   onData: (settings: SystemSettings) => void,
   onError?: (err: Error) => void
@@ -765,6 +833,17 @@ export async function clearAllFirestoreData(): Promise<void> {
       ultimoCodigoProduto: 0,
       updatedAt: new Date().toISOString()
     });
+    // Recebimentos: se as regras ainda não liberam essa coleção, ignora o erro
+    try {
+      const recSnap = await getDocs(collection(db, 'recebimentos'));
+      for (let i = 0; i < recSnap.docs.length; i += 400) {
+        const batch = writeBatch(db);
+        recSnap.docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
+        await batch.commit();
+      }
+    } catch (recError) {
+      console.warn('Recebimentos não foram apagados:', recError);
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, 'all');
   }

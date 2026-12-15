@@ -170,6 +170,29 @@ service cloud.firestore {
         && isOptionalString(data, 'updatedAt', 40);
     }
 
+    function isValidRecebimento(data) {
+      return data.keys().hasAll(['id', 'customerId', 'customerName', 'amount', 'method', 'date', 'timestamp'])
+        && data.keys().hasOnly([
+          'id', 'customerId', 'customerName', 'amount', 'method', 'date',
+          'timestamp', 'note', 'createdByUid', 'createdAtIso'
+        ])
+        && isValidId(data.id)
+        && data.customerId is string && data.customerId.size() >= 1 && data.customerId.size() <= 128
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 160
+        && data.amount is number && data.amount > 0 && data.amount <= 1000000
+        && (
+          data.method == 'dinheiro' ||
+          data.method == 'pix' ||
+          data.method == 'debito' ||
+          data.method == 'credito'
+        )
+        && data.date is string && data.date.size() >= 8 && data.date.size() <= 20
+        && data.timestamp is string && data.timestamp.size() >= 8 && data.timestamp.size() <= 40
+        && isOptionalString(data, 'note', 200)
+        && isOptionalString(data, 'createdByUid', 128)
+        && isOptionalString(data, 'createdAtIso', 40);
+    }
+
     match /test/connection {
       allow get: if isSignedIn();
     }
@@ -196,6 +219,14 @@ service cloud.firestore {
       allow create: if isSignedIn() && isValidId(saleRecordId) && isValidVenda(incoming()) && incoming().id == saleRecordId;
       allow update: if false;
       allow delete: if isSignedIn() && isValidId(saleRecordId);
+    }
+
+    match /recebimentos/{recebimentoId} {
+      allow get: if isSignedIn() && isValidId(recebimentoId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(recebimentoId) && isValidRecebimento(incoming()) && incoming().id == recebimentoId;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(recebimentoId);
     }
 
     match /configuracoes/sistema {

@@ -15,7 +15,8 @@ import {
   CashRegisterSession,
   CashMovement,
   SystemSettings,
-  SacolaoBackupPayload
+  SacolaoBackupPayload,
+  Recebimento
 } from './types';
 import { auth } from './firebase';
 import {
@@ -26,14 +27,17 @@ import {
   createProductAtomic,
   deleteCustomerInFirestore,
   deleteProductInFirestore,
+  deleteRecebimentoInFirestore,
   importBackupToFirestore,
   readLegacyBrowserBackup,
   saveCaixaSessaoInFirestore,
   saveCustomerInFirestore,
+  saveRecebimentoInFirestore,
   saveSystemSettingsInFirestore,
   subscribeToCaixaSessoes,
   subscribeToClientes,
   subscribeToProdutos,
+  subscribeToRecebimentos,
   subscribeToSystemSettings,
   subscribeToVendas,
   updateProductInFirestore
@@ -46,6 +50,7 @@ import PdvScreen from './components/PdvScreen';
 import EstoqueScreen from './components/EstoqueScreen';
 import ClientesScreen from './components/ClientesScreen';
 import FinanceiroScreen from './components/FinanceiroScreen';
+import ContasReceberScreen from './components/ContasReceberScreen';
 
 function downloadJsonFile(data: unknown, filename: string) {
   const json = JSON.stringify(data, null, 2);
@@ -89,6 +94,8 @@ function SacolaoAppContent() {
   const [products, setProducts] = useState<Product[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [sales, setSales] = useState<CompletedSale[]>([]);
+  const [recebimentos, setRecebimentos] = useState<Recebimento[]>([]);
+  const [recebimentosProblem, setRecebimentosProblem] = useState<boolean>(false);
   const [systemSettings, setSystemSettings] = useState<SystemSettings>(DEFAULT_SYSTEM_SETTINGS);
   const [activeCashSession, setActiveCashSession] = useState<CashRegisterSession | null>(null);
   const [closedCashSessions, setClosedCashSessions] = useState<CashRegisterSession[]>([]);
@@ -141,6 +148,7 @@ function SacolaoAppContent() {
       setProducts([]);
       setCustomers([]);
       setSales([]);
+      setRecebimentos([]);
       setActiveCashSession(null);
       setClosedCashSessions([]);
       setSystemSettings(DEFAULT_SYSTEM_SETTINGS);
@@ -166,6 +174,15 @@ function SacolaoAppContent() {
       setPendingState((prev) => ({ ...prev, vendas: pending }));
     }, onSubError);
 
+    // Recebimentos: se as regras do Firebase ainda não liberam a coleção, só avisa na própria aba
+    const unsubRecebimentos = subscribeToRecebimentos(
+      (items) => {
+        setRecebimentos(items);
+        setRecebimentosProblem(false);
+      },
+      () => setRecebimentosProblem(true)
+    );
+
     const unsubSettings = subscribeToSystemSettings((nextSettings) => {
       setSystemSettings(nextSettings);
     }, onSubError);
@@ -179,6 +196,7 @@ function SacolaoAppContent() {
       unsubProdutos();
       unsubClientes();
       unsubVendas();
+      unsubRecebimentos();
       unsubSettings();
       unsubCaixa();
     };
@@ -304,6 +322,76 @@ function SacolaoAppContent() {
       });
     } catch (err) {
       setFatalFirestoreError(err as Error);
+    }
+  };
+
+  // Receber um pagamento de conta a receber
+  const handleReceivePayment = async (input: {
+    customerId: string;
+    customerName: string;
+    amount: number;
+    method: Recebimento['method'];
+    note: string;
+  }): Promise<boolean> => {
+    const now = new Date();
+    const stamp = `${now.toLocaleDateString('pt-BR')} ${now.toLocaleTimeString('pt-BR', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit'
+    })}`;
+    const receipt: Recebimento = {
+      id: `rec-${Date.now()}`,
+      customerId: input.customerId,
+      customerName: input.customerName,
+      amount: input.amount,
+      method: input.method,
+      date: now.toISOString().split('T')[0],
+      timestamp: stamp,
+      ...(input.note.trim() ? { note: input.note.trim() } : {})
+    };
+    try {
+      await saveRecebimentoInFirestore(receipt);
+    } catch {
+      triggerToast(
+        'Não consegui salvar o recebimento. Confira se as regras do Firebase foram atualizadas e se há internet.',
+        'info'
+      );
+      return false;
+    }
+
+    // Dinheiro recebido entra na gaveta do caixa aberto
+    if (input.method === 'dinheiro' && activeCashSession && activeCashSession.status === 'aberto') {
+      const movement: CashMovement = {
+        id: `mov-${Date.now()}`,
+        type: 'suprimento',
+        timestamp: stamp,
+        description: `Recebimento conta a receber • ${input.customerName}`,
+        amount: input.amount,
+        operatorName: activeCashSession.operatorName
+      };
+      try {
+        await saveCaixaSessaoInFirestore({
+          ...activeCashSession,
+          movements: [...activeCashSession.movements, movement]
+        });
+      } catch (err) {
+        setFatalFirestoreError(err as Error);
+      }
+    }
+
+    triggerToast(
+      `Recebido ${input.amount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} de ${input.customerName}.`,
+      'success'
+    );
+    return true;
+  };
+
+  const handleDeleteRecebimento = async (id: string) => {
+    try {
+      await deleteRecebimentoInFirestore(id);
+      triggerToast('Pagamento apagado.', 'success');
+    } catch {
+      triggerToast('Não consegui apagar o pagamento.', 'info');
     }
   };
 
@@ -754,6 +842,18 @@ function SacolaoAppContent() {
               <span className="material-symbols-outlined shrink-0">payments</span>
               <span className="whitespace-nowrap">Financeiro</span>
             </button>
+
+            <button 
+              onClick={() => handleNavigate('receber')}
+              className={`flex items-center gap-4 px-4 py-3.5 rounded-xl font-sans text-xs font-bold uppercase tracking-wider transition-all duration-200 cursor-pointer ${
+                activeTab === 'receber'
+                  ? 'bg-primary/10 text-primary shadow-sm' 
+                  : 'text-on-surface-variant hover:bg-surface-container-high'
+              }`}
+            >
+              <span className="material-symbols-outlined shrink-0">request_quote</span>
+              <span className="whitespace-nowrap">Contas a receber</span>
+            </button>
           </nav>
         </div>
 
@@ -862,6 +962,18 @@ function SacolaoAppContent() {
           />
         )}
 
+        {activeTab === 'receber' && (
+          <ContasReceberScreen
+            sales={sales}
+            customers={customers}
+            recebimentos={recebimentos}
+            rulesProblem={recebimentosProblem}
+            onReceive={handleReceivePayment}
+            onDeleteRecebimento={handleDeleteRecebimento}
+            onToast={triggerToast}
+          />
+        )}
+
         {activeTab === 'financeiro' && (
           <FinanceiroScreen
             sales={sales}
@@ -922,6 +1034,16 @@ function SacolaoAppContent() {
         >
           <span className="material-symbols-outlined text-[20px]" style={activeTab === 'financeiro' ? { fontVariationSettings: "'FILL' 1" } : undefined}>payments</span>
           <span className="text-[10px] font-sans font-bold uppercase mt-0.5">Financeiro</span>
+        </button>
+
+        <button 
+          onClick={() => handleNavigate('receber')}
+          className={`flex flex-col items-center justify-center p-1.5 rounded-lg transition-transform active:scale-95 cursor-pointer ${
+            activeTab === 'receber' ? 'text-primary' : 'text-on-surface-variant'
+          }`}
+        >
+          <span className="material-symbols-outlined text-[20px]" style={activeTab === 'receber' ? { fontVariationSettings: "'FILL' 1" } : undefined}>request_quote</span>
+          <span className="text-[10px] font-sans font-bold uppercase mt-0.5">A receber</span>
         </button>
       </nav>
 
