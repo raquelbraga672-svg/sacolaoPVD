@@ -23,6 +23,7 @@ import {
   DEFAULT_SYSTEM_SETTINGS,
   buildBackupPayload,
   clearAllFirestoreData,
+  clearSalesAndCashInFirestore,
   completeSaleInFirestore,
   createProductAtomic,
   deleteCustomerInFirestore,
@@ -49,7 +50,6 @@ import DashboardScreen from './components/DashboardScreen';
 import PdvScreen from './components/PdvScreen';
 import EstoqueScreen from './components/EstoqueScreen';
 import ClientesScreen from './components/ClientesScreen';
-import FinanceiroScreen from './components/FinanceiroScreen';
 import ContasReceberScreen from './components/ContasReceberScreen';
 
 function downloadJsonFile(data: unknown, filename: string) {
@@ -83,6 +83,7 @@ function SacolaoAppContent() {
 
   // Navigation states
   const [activeTab, setActiveTab] = useState<string>('painel');
+  const [clientesView, setClientesView] = useState<'lista' | 'receber'>('lista');
   const [isSidebarExpanded, setIsSidebarExpanded] = useState<boolean>(false);
   const [pdvCustomerId, setPdvCustomerId] = useState<string | null>(null);
   const [settingsTabTrigger, setSettingsTabTrigger] = useState<{
@@ -674,6 +675,23 @@ function SacolaoAppContent() {
     setSettingsTabTrigger({ tab: 'dados', tick: Date.now() });
   };
 
+  const handleConfirmClearSalesOnly = async () => {
+    setIsClearingData(true);
+    try {
+      await clearSalesAndCashInFirestore();
+      setCart([]);
+      setIsClearDataModalOpen(false);
+      setIsSidebarExpanded(false);
+      setActiveTab('painel');
+      triggerToast('Vendas, caixa e contas a receber apagados. Produtos e clientes foram mantidos.', 'info');
+    } catch (error) {
+      console.error('Erro ao limpar vendas:', error);
+      triggerToast('Não foi possível limpar as vendas. Verifique sua conexão.', 'info');
+    } finally {
+      setIsClearingData(false);
+    }
+  };
+
   const handleConfirmClearAllData = async () => {
     setIsClearingData(true);
     try {
@@ -851,29 +869,7 @@ function SacolaoAppContent() {
               <span className="whitespace-nowrap">Clientes</span>
             </button>
 
-            <button 
-              onClick={() => handleNavigate('financeiro')}
-              className={`flex items-center gap-4 px-4 py-3.5 rounded-xl font-sans text-xs font-bold uppercase tracking-wider transition-all duration-200 cursor-pointer ${
-                activeTab === 'financeiro'
-                  ? 'bg-primary/10 text-primary shadow-sm' 
-                  : 'text-on-surface-variant hover:bg-surface-container-high'
-              }`}
-            >
-              <span className="material-symbols-outlined shrink-0">payments</span>
-              <span className="whitespace-nowrap">Financeiro</span>
-            </button>
 
-            <button 
-              onClick={() => handleNavigate('receber')}
-              className={`flex items-center gap-4 px-4 py-3.5 rounded-xl font-sans text-xs font-bold uppercase tracking-wider transition-all duration-200 cursor-pointer ${
-                activeTab === 'receber'
-                  ? 'bg-primary/10 text-primary shadow-sm' 
-                  : 'text-on-surface-variant hover:bg-surface-container-high'
-              }`}
-            >
-              <span className="material-symbols-outlined shrink-0">request_quote</span>
-              <span className="whitespace-nowrap">Contas a receber</span>
-            </button>
           </nav>
         </div>
 
@@ -925,7 +921,6 @@ function SacolaoAppContent() {
       }`}>
         {activeTab === 'painel' && (
           <DashboardScreen 
-            stats={stats}
             sales={sales}
             activeCashSession={activeCashSession}
             closedCashSessions={closedCashSessions}
@@ -935,6 +930,8 @@ function SacolaoAppContent() {
             openRegisterNames={openCashSessions.map((s) => s.registerNumber)}
             onRegisterCashMovement={handleRegisterCashMovement}
             onCloseCashRegister={handleCloseCashRegister}
+            currentCartCount={cart.length}
+            onDuplicateSale={handleDuplicateSale}
             onNavigate={handleNavigate}
             onToast={triggerToast}
           />
@@ -977,33 +974,46 @@ function SacolaoAppContent() {
         )}
 
         {activeTab === 'clientes' && (
-          <ClientesScreen
-            customers={customers}
-            onSaveCustomer={handleSaveCustomer}
-            onDeleteCustomer={handleDeleteCustomer}
-            onToast={triggerToast}
-          />
-        )}
+          <>
+            <div className="flex gap-2 px-4 md:px-6 pt-4">
+              {([
+                { id: 'lista', label: 'Clientes' },
+                { id: 'receber', label: 'Contas a receber' }
+              ] as const).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setClientesView(opt.id)}
+                  className={`px-4 py-2 rounded-xl text-sm font-bold cursor-pointer transition-colors ${
+                    clientesView === opt.id
+                      ? 'bg-primary text-white shadow-sm'
+                      : 'bg-white text-on-surface-variant border border-outline-variant/40 hover:bg-surface-container-high'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
 
-        {activeTab === 'receber' && (
-          <ContasReceberScreen
-            sales={sales}
-            customers={customers}
-            recebimentos={recebimentos}
-            rulesProblem={recebimentosProblem}
-            onReceive={handleReceivePayment}
-            onDeleteRecebimento={handleDeleteRecebimento}
-            onToast={triggerToast}
-          />
-        )}
-
-        {activeTab === 'financeiro' && (
-          <FinanceiroScreen
-            sales={sales}
-            currentCartCount={cart.length}
-            onDuplicateSale={handleDuplicateSale}
-            onNavigate={handleNavigate}
-          />
+            {clientesView === 'lista' ? (
+              <ClientesScreen
+                customers={customers}
+                onSaveCustomer={handleSaveCustomer}
+                onDeleteCustomer={handleDeleteCustomer}
+                onToast={triggerToast}
+              />
+            ) : (
+              <ContasReceberScreen
+                sales={sales}
+                customers={customers}
+                recebimentos={recebimentos}
+                rulesProblem={recebimentosProblem}
+                onReceive={handleReceivePayment}
+                onDeleteRecebimento={handleDeleteRecebimento}
+                onToast={triggerToast}
+              />
+            )}
+          </>
         )}
       </main>
 
@@ -1049,25 +1059,7 @@ function SacolaoAppContent() {
           <span className="text-[10px] font-sans font-bold uppercase mt-0.5">Clientes</span>
         </button>
 
-        <button 
-          onClick={() => handleNavigate('financeiro')}
-          className={`flex flex-col items-center justify-center p-1.5 rounded-lg transition-transform active:scale-95 cursor-pointer ${
-            activeTab === 'financeiro' ? 'text-primary' : 'text-on-surface-variant'
-          }`}
-        >
-          <span className="material-symbols-outlined text-[20px]" style={activeTab === 'financeiro' ? { fontVariationSettings: "'FILL' 1" } : undefined}>payments</span>
-          <span className="text-[10px] font-sans font-bold uppercase mt-0.5">Financeiro</span>
-        </button>
 
-        <button 
-          onClick={() => handleNavigate('receber')}
-          className={`flex flex-col items-center justify-center p-1.5 rounded-lg transition-transform active:scale-95 cursor-pointer ${
-            activeTab === 'receber' ? 'text-primary' : 'text-on-surface-variant'
-          }`}
-        >
-          <span className="material-symbols-outlined text-[20px]" style={activeTab === 'receber' ? { fontVariationSettings: "'FILL' 1" } : undefined}>request_quote</span>
-          <span className="text-[10px] font-sans font-bold uppercase mt-0.5">A receber</span>
-        </button>
       </nav>
 
       {/* CLEAR ALL DATA CONFIRMATION MODAL */}
@@ -1076,12 +1068,12 @@ function SacolaoAppContent() {
           <div className="bg-white rounded-2xl shadow-2xl border border-rose-200 max-w-md w-full p-6 space-y-4">
             <div className="flex items-center gap-3 text-rose-700">
               <span className="material-symbols-outlined text-[28px]">warning</span>
-              <h3 className="text-lg font-black text-slate-900">Limpar Todos os Dados?</h3>
+              <h3 className="text-lg font-black text-slate-900">Zerar os dados?</h3>
             </div>
             <p className="text-sm text-slate-600 leading-relaxed">
-              Esta ação apaga todos os produtos, clientes, vendas e sessões de caixa salvos no Firestore. Recomendamos fazer um backup em <strong>Exportar dados</strong> antes de continuar.
+              Para começar a usar de verdade, escolha <strong>Apagar só vendas e caixa</strong>: isso apaga as vendas de teste, os caixas e as contas a receber, e <strong>mantém seus produtos e clientes</strong>. A outra opção apaga tudo, inclusive produtos e clientes. Faça um backup em <strong>Exportar dados</strong> antes.
             </p>
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap justify-end gap-2 pt-2">
               <button
                 type="button"
                 disabled={isClearingData}
@@ -1093,10 +1085,18 @@ function SacolaoAppContent() {
               <button
                 type="button"
                 disabled={isClearingData}
+                onClick={handleConfirmClearSalesOnly}
+                className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-black text-sm cursor-pointer"
+              >
+                {isClearingData ? 'Limpando...' : 'Apagar só vendas e caixa'}
+              </button>
+              <button
+                type="button"
+                disabled={isClearingData}
                 onClick={handleConfirmClearAllData}
                 className="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white font-black text-sm cursor-pointer"
               >
-                {isClearingData ? 'Limpando...' : 'Sim, Limpar Tudo'}
+                {isClearingData ? 'Limpando...' : 'Apagar tudo (inclui produtos)'}
               </button>
             </div>
           </div>

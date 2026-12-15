@@ -70,7 +70,7 @@ export default function EstoqueScreen({
     pricePerKg: '10.00',
     averageUnitPrice: '1.50',
     supplier: 'Parceiro Agrícola Local',
-    expiration: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+    expiration: '',
     active: true
   });
 
@@ -85,6 +85,32 @@ export default function EstoqueScreen({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isModalOpen, deleteTarget]);
+
+  // Avisos de validade: vencidos, até 24 h e até 30 dias (só produtos com data preenchida)
+  const [showExpiryList, setShowExpiryList] = useState<boolean>(false);
+  const expiry = useMemo(() => {
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const vencidos: { prod: Product; days: number }[] = [];
+    const ate24h: { prod: Product; days: number }[] = [];
+    const ate30: { prod: Product; days: number }[] = [];
+    products.forEach((prod) => {
+      if (!prod.active || !prod.suggestedExpirationDate) return;
+      const [y, m, d] = prod.suggestedExpirationDate.split('-').map(Number);
+      if (!y || !m || !d) return;
+      const days = Math.round((new Date(y, m - 1, d).getTime() - start.getTime()) / 86400000);
+      if (days < 0) vencidos.push({ prod, days });
+      else if (days <= 1) ate24h.push({ prod, days });
+      else if (days <= 30) ate30.push({ prod, days });
+    });
+    const byDays = (a: { days: number }, b: { days: number }) => a.days - b.days;
+    return {
+      vencidos: vencidos.sort(byDays),
+      ate24h: ate24h.sort(byDays),
+      ate30: ate30.sort(byDays)
+    };
+  }, [products]);
+  const expiryTotal = expiry.vencidos.length + expiry.ate24h.length + expiry.ate30.length;
 
   // Filter products by category & search (code, name, SKU, category, supplier)
   const filteredProducts = useMemo(() => {
@@ -135,7 +161,7 @@ export default function EstoqueScreen({
       pricePerKg: '',
       averageUnitPrice: '',
       supplier: '',
-      expiration: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+      expiration: '',
       active: true
     });
     setIsModalOpen(true);
@@ -212,7 +238,7 @@ export default function EstoqueScreen({
       pricePerKg: parsedKgPrice,
       averageUnitPrice: parsedUnitPrice,
       supplier: formState.supplier.trim() || 'Fornecedor Local',
-      suggestedExpirationDate: formState.expiration || new Date().toISOString().split('T')[0],
+      suggestedExpirationDate: formState.expiration || '',
       observations: editingProduct?.observations || '',
       active: formState.active,
       unitType: formState.unitType,
@@ -281,6 +307,74 @@ export default function EstoqueScreen({
           <span>Novo Produto</span>
         </button>
       </div>
+
+      {/* Avisos de validade */}
+      {expiryTotal > 0 && (
+        <div
+          className={`rounded-xl border p-4 ${
+            expiry.vencidos.length + expiry.ate24h.length > 0
+              ? 'bg-rose-50 border-rose-200'
+              : 'bg-amber-50 border-amber-200'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => setShowExpiryList((v) => !v)}
+            className="w-full flex flex-wrap items-center justify-between gap-2 text-left cursor-pointer"
+          >
+            <span className="flex items-center gap-2 font-sans text-sm font-bold text-slate-900">
+              <span className="material-symbols-outlined text-[20px]">event_busy</span>
+              Atenção com a validade
+            </span>
+            <span className="flex flex-wrap items-center gap-2 text-xs font-bold">
+              {expiry.vencidos.length > 0 && (
+                <span className="px-2.5 py-1 rounded-full bg-rose-600 text-white">
+                  {expiry.vencidos.length} vencido{expiry.vencidos.length > 1 ? 's' : ''}
+                </span>
+              )}
+              {expiry.ate24h.length > 0 && (
+                <span className="px-2.5 py-1 rounded-full bg-rose-100 text-rose-800">
+                  {expiry.ate24h.length} vence{expiry.ate24h.length > 1 ? 'm' : ''} em até 24h
+                </span>
+              )}
+              {expiry.ate30.length > 0 && (
+                <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900">
+                  {expiry.ate30.length} vence{expiry.ate30.length > 1 ? 'm' : ''} em até 30 dias
+                </span>
+              )}
+              <span className="text-slate-500">{showExpiryList ? 'Esconder' : 'Ver lista'}</span>
+            </span>
+          </button>
+
+          {showExpiryList && (
+            <ul className="mt-3 divide-y divide-black/5 text-sm">
+              {[
+                ...expiry.vencidos.map((x) => ({ ...x, tag: 'Vencido', cls: 'text-rose-700' })),
+                ...expiry.ate24h.map((x) => ({
+                  ...x,
+                  tag: x.days === 0 ? 'Vence hoje' : 'Vence amanhã',
+                  cls: 'text-rose-700'
+                })),
+                ...expiry.ate30.map((x) => ({ ...x, tag: `Vence em ${x.days} dias`, cls: 'text-amber-800' }))
+              ].map(({ prod, tag, cls }) => (
+                <li key={prod.id} className="py-2 flex items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(prod)}
+                    className="font-semibold text-slate-900 hover:underline text-left cursor-pointer truncate"
+                  >
+                    {prod.code ? `${prod.code} · ` : ''}
+                    {prod.name}
+                  </button>
+                  <span className={`shrink-0 text-xs font-bold ${cls}`}>
+                    {tag} ({prod.suggestedExpirationDate.split('-').reverse().join('/')})
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       {/* Category Filter Bar + Clean Count */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -675,7 +769,7 @@ export default function EstoqueScreen({
                 {/* Validade */}
                 <div className="space-y-1">
                   <label className="block font-sans text-xs font-bold text-on-surface-variant uppercase tracking-wider">
-                    Data de Validade Sugerida
+                    Data de validade (opcional)
                   </label>
                   <input
                     type="date"

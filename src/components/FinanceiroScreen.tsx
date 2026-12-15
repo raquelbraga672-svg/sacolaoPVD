@@ -42,6 +42,8 @@ export default function FinanceiroScreen({
   const [expandedSaleId, setExpandedSaleId] = useState<string | null>(null);
   const [reprintSale, setReprintSale] = useState<CompletedSale | null>(null);
   const [duplicateConfirmSale, setDuplicateConfirmSale] = useState<CompletedSale | null>(null);
+  const [showFilters, setShowFilters] = useState<boolean>(false);
+  const filtersActive = Boolean(searchQuery.trim()) || paymentFilter !== 'todas' || periodFilter !== 'todas';
 
   const formatBRL = (val: number) =>
     `R$ ${val.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -103,25 +105,6 @@ export default function FinanceiroScreen({
 
   return (
     <div className="space-y-6 p-4 md:p-6 animate-fade-in">
-      {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-xl border border-outline-variant/25 shadow-sm">
-        <div>
-          <h2 className="text-xl font-black text-slate-900">Vendas Feitas e Concluídas</h2>
-          <p className="text-xs md:text-sm text-slate-500">
-            Consulte comprovantes emitidos, duplique vendas para o PDV ou reimprima a 2ª via.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('pdv')}
-          className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs md:text-sm flex items-center justify-center gap-2 cursor-pointer shadow-sm transition-colors whitespace-nowrap shrink-0"
-        >
-          <span className="material-symbols-outlined text-[18px]">point_of_sale</span>
-          <span>Nova Venda no PDV</span>
-        </button>
-      </div>
-
       {/* KPI Summary Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white rounded-xl border border-outline-variant/25 p-5 shadow-sm">
@@ -195,7 +178,20 @@ export default function FinanceiroScreen({
         </div>
       </div>
 
-      {/* Search & Filters Bar */}
+      {/* Filtros (discretos: só aparecem quando você pedir) */}
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-black uppercase tracking-wider text-slate-600">Vendas feitas</h3>
+        <button
+          type="button"
+          onClick={() => setShowFilters((v) => !v)}
+          className="text-xs font-bold text-slate-500 hover:text-slate-800 flex items-center gap-1 cursor-pointer"
+        >
+          <span className="material-symbols-outlined text-[16px]">filter_list</span>
+          {showFilters ? 'Esconder filtros' : filtersActive ? 'Filtrar vendas (filtro ativo)' : 'Filtrar vendas'}
+        </button>
+      </div>
+
+      {showFilters && (
       <div className="bg-white rounded-xl border border-outline-variant/25 p-4 shadow-sm">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="relative flex-1">
@@ -266,6 +262,8 @@ export default function FinanceiroScreen({
           </div>
         </div>
       </div>
+
+      )}
 
       {/* Completed Sales Table */}
       <div className="bg-white rounded-xl border border-outline-variant/25 shadow-sm overflow-hidden">

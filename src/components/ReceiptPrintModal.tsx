@@ -19,7 +19,7 @@ interface ReceiptPrintModalProps {
 const STORE = {
   name: 'Sacolão Pimp',
   place: 'Shopping das Hotaliças',
-  address: 'Euclides Barroso, 1453 - Centro CANINDÉ/CE',
+  address: 'Euclides Barroso, 1453 - Santa Luzia, CANINDÉ/CE',
   cnpj: '19.462.202/0001-83',
   ie: '067159435',
   phone: '(85) 99645-0084'

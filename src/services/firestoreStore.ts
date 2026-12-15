@@ -853,6 +853,39 @@ export async function clearAllFirestoreData(): Promise<void> {
   }
 }
 
+// Zera vendas, caixas e contas a receber, mantendo produtos e clientes
+export async function clearSalesAndCashInFirestore(): Promise<void> {
+  try {
+    for (const colName of ['vendas', 'caixa_sessoes'] as const) {
+      const snap = await getDocs(collection(db, colName));
+      for (let i = 0; i < snap.docs.length; i += 400) {
+        const batch = writeBatch(db);
+        snap.docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
+        await batch.commit();
+      }
+    }
+    try {
+      const recSnap = await getDocs(collection(db, 'recebimentos'));
+      for (let i = 0; i < recSnap.docs.length; i += 400) {
+        const batch = writeBatch(db);
+        recSnap.docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
+        await batch.commit();
+      }
+    } catch (recError) {
+      console.warn('Recebimentos não foram apagados:', recError);
+    }
+    // Histórico de compras guardado dentro de cada cliente
+    const clientes = await getDocs(collection(db, 'clientes'));
+    for (let i = 0; i < clientes.docs.length; i += 400) {
+      const batch = writeBatch(db);
+      clientes.docs.slice(i, i + 400).forEach((d) => batch.update(d.ref, { purchases: [] }));
+      await batch.commit();
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, 'vendas');
+  }
+}
+
 // =========================================================================
 // EXPORT / IMPORT BACKUP & LEGACY BROWSER DATA MIGRATION
 // =========================================================================
