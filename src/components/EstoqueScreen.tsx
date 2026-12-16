@@ -53,6 +53,7 @@ export default function EstoqueScreen({
 
   // Modal states
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
+  const [expiryOpen, setExpiryOpen] = useState<boolean>(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
 
@@ -164,6 +165,7 @@ export default function EstoqueScreen({
       expiration: '',
       active: true
     });
+    setExpiryOpen(false);
     setIsModalOpen(true);
   };
 
@@ -185,6 +187,7 @@ export default function EstoqueScreen({
       expiration: prod.suggestedExpirationDate,
       active: prod.active
     });
+    setExpiryOpen(false);
     setIsModalOpen(true);
   };
 
@@ -766,17 +769,42 @@ export default function EstoqueScreen({
                 </div>
                 )}
 
-                {/* Validade */}
+                {/* Validade (só para produtos que têm) */}
                 <div className="space-y-1">
-                  <label className="block font-sans text-xs font-bold text-on-surface-variant uppercase tracking-wider">
-                    Data de validade (opcional)
-                  </label>
-                  <input
-                    type="date"
-                    value={formState.expiration}
-                    onChange={(e) => setFormState(prev => ({ ...prev, expiration: e.target.value }))}
-                    className="w-full bg-white border border-outline-variant rounded-xl px-3.5 py-2.5 font-sans text-sm text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/15 outline-none cursor-pointer"
-                  />
+                  {formState.expiration || expiryOpen ? (
+                    <>
+                      <label className="block font-sans text-xs font-bold text-on-surface-variant uppercase tracking-wider">
+                        Data de validade
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="date"
+                          value={formState.expiration}
+                          onChange={(e) => setFormState(prev => ({ ...prev, expiration: e.target.value }))}
+                          className="flex-1 min-w-0 bg-white border border-outline-variant rounded-xl px-3.5 py-2.5 font-sans text-sm text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/15 outline-none cursor-pointer"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFormState(prev => ({ ...prev, expiration: '' }));
+                            setExpiryOpen(false);
+                          }}
+                          className="px-3 py-2.5 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 cursor-pointer whitespace-nowrap"
+                        >
+                          Remover validade
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setExpiryOpen(true)}
+                      className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-dashed border-outline-variant text-sm font-bold text-on-surface-variant hover:bg-surface-container-high cursor-pointer"
+                    >
+                      <span className="material-symbols-outlined text-[18px]">add</span>
+                      Adicionar data de validade
+                    </button>
+                  )}
                 </div>
               </div>
 

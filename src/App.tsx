@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { onAuthStateChanged, signOut, User } from 'firebase/auth';
+import { onAuthStateChanged, signOut, User, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
 import {
   Product,
   CartItem,
@@ -22,7 +22,6 @@ import { auth } from './firebase';
 import {
   DEFAULT_SYSTEM_SETTINGS,
   buildBackupPayload,
-  clearAllFirestoreData,
   clearSalesAndCashInFirestore,
   completeSaleInFirestore,
   createProductAtomic,
@@ -130,6 +129,8 @@ function SacolaoAppContent() {
   // Reset confirmation modal state
   const [isClearDataModalOpen, setIsClearDataModalOpen] = useState<boolean>(false);
   const [isClearingData, setIsClearingData] = useState<boolean>(false);
+  const [clearPassword, setClearPassword] = useState<string>('');
+  const [clearPasswordError, setClearPasswordError] = useState<string>('');
 
   // Global custom styled notification state
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'info'; visible: boolean }>({
@@ -676,8 +677,26 @@ function SacolaoAppContent() {
   };
 
   const handleConfirmClearSalesOnly = async () => {
+    const current = auth.currentUser;
+    if (!current || !current.email) {
+      setClearPasswordError('Entre novamente no sistema e tente de novo.');
+      return;
+    }
+    if (!clearPassword) {
+      setClearPasswordError('Digite a senha para continuar.');
+      return;
+    }
     setIsClearingData(true);
+    setClearPasswordError('');
     try {
+      try {
+        await reauthenticateWithCredential(current, EmailAuthProvider.credential(current.email, clearPassword));
+      } catch {
+        setClearPasswordError('Senha incorreta.');
+        setIsClearingData(false);
+        return;
+      }
+      setClearPassword('');
       await clearSalesAndCashInFirestore();
       setCart([]);
       setIsClearDataModalOpen(false);
@@ -692,23 +711,6 @@ function SacolaoAppContent() {
     }
   };
 
-  const handleConfirmClearAllData = async () => {
-    setIsClearingData(true);
-    try {
-      await clearAllFirestoreData();
-      setPdvCustomerId(null);
-      setCart([]);
-      setIsClearDataModalOpen(false);
-      setIsSidebarExpanded(false);
-      setActiveTab('painel');
-      triggerToast('Todos os dados do Firestore foram limpos!', 'info');
-    } catch (error) {
-      console.error('Erro ao limpar dados:', error);
-      triggerToast('Não foi possível limpar os dados. Verifique sua conexão.', 'info');
-    } finally {
-      setIsClearingData(false);
-    }
-  };
 
   const handleLogout = async () => {
     try {
@@ -899,7 +901,7 @@ function SacolaoAppContent() {
             className="w-full flex items-center gap-3 px-4 py-2.5 rounded-lg font-sans text-xs font-semibold text-on-surface-variant hover:bg-zinc-100 hover:text-error transition-all cursor-pointer"
           >
             <span className="material-symbols-outlined text-sm shrink-0">delete_sweep</span>
-            <span className="whitespace-nowrap">Limpar Todos os Dados</span>
+            <span className="whitespace-nowrap">Limpar informações de vendas</span>
           </button>
 
           <button
@@ -1065,41 +1067,62 @@ function SacolaoAppContent() {
       {/* CLEAR ALL DATA CONFIRMATION MODAL */}
       {isClearDataModalOpen && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-[90] p-4">
-          <div className="bg-white rounded-2xl shadow-2xl border border-rose-200 max-w-md w-full p-6 space-y-4">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleConfirmClearSalesOnly();
+            }}
+            className="bg-white rounded-2xl shadow-2xl border border-rose-200 max-w-md w-full p-6 space-y-4"
+          >
             <div className="flex items-center gap-3 text-rose-700">
               <span className="material-symbols-outlined text-[28px]">warning</span>
-              <h3 className="text-lg font-black text-slate-900">Zerar os dados?</h3>
+              <h3 className="text-lg font-black text-slate-900">Limpar informações de vendas?</h3>
             </div>
             <p className="text-sm text-slate-600 leading-relaxed">
-              Para começar a usar de verdade, escolha <strong>Apagar só vendas e caixa</strong>: isso apaga as vendas de teste, os caixas e as contas a receber, e <strong>mantém seus produtos e clientes</strong>. A outra opção apaga tudo, inclusive produtos e clientes. Faça um backup em <strong>Exportar dados</strong> antes.
+              Isso apaga as vendas, os caixas e as contas a receber, e zera o histórico de compras dos clientes. Seus <strong>produtos e clientes continuam salvos</strong>. Faça um backup em <strong>Exportar dados</strong> antes.
             </p>
-            <div className="flex flex-col sm:flex-row sm:flex-wrap justify-end gap-2 pt-2">
+            <div className="space-y-1">
+              <label htmlFor="clear-password" className="block text-xs font-bold text-slate-600 uppercase tracking-wider">
+                Senha de acesso
+              </label>
+              <input
+                id="clear-password"
+                type="password"
+                autoComplete="current-password"
+                autoFocus
+                value={clearPassword}
+                onChange={(e) => {
+                  setClearPassword(e.target.value);
+                  setClearPasswordError('');
+                }}
+                className="w-full bg-white border border-outline-variant rounded-xl px-3.5 py-2.5 text-sm outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15"
+              />
+              {clearPasswordError && (
+                <p className="text-xs font-bold text-rose-700">{clearPasswordError}</p>
+              )}
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 disabled={isClearingData}
-                onClick={() => setIsClearDataModalOpen(false)}
+                onClick={() => {
+                  setIsClearDataModalOpen(false);
+                  setClearPassword('');
+                  setClearPasswordError('');
+                }}
                 className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm cursor-pointer"
               >
                 Cancelar
               </button>
               <button
-                type="button"
-                disabled={isClearingData}
-                onClick={handleConfirmClearSalesOnly}
-                className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-black text-sm cursor-pointer"
-              >
-                {isClearingData ? 'Limpando...' : 'Apagar só vendas e caixa'}
-              </button>
-              <button
-                type="button"
-                disabled={isClearingData}
-                onClick={handleConfirmClearAllData}
+                type="submit"
+                disabled={isClearingData || !clearPassword}
                 className="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white font-black text-sm cursor-pointer"
               >
-                {isClearingData ? 'Limpando...' : 'Apagar tudo (inclui produtos)'}
+                {isClearingData ? 'Limpando...' : 'Limpar vendas e caixa'}
               </button>
             </div>
-          </div>
+          </form>
         </div>
       )}
 
