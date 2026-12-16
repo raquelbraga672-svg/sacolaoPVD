@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import { CompletedSale, PaymentMethodType } from '../types';
 
 interface ReceiptPrintModalProps {
@@ -33,6 +33,16 @@ const PAYMENT_METHOD_LABELS: Record<PaymentMethodType, string> = {
   conta_receber: 'CONTA A RECEBER'
 };
 
+// Largura do papel de cada computador (80 mm ou 58 mm), lembrada neste navegador
+const PAPER_KEY = 'sacolao_papel_mm';
+const readPaper = (): 80 | 58 => {
+  try {
+    return localStorage.getItem(PAPER_KEY) === '58' ? 58 : 80;
+  } catch {
+    return 80;
+  }
+};
+
 const money = (n: number) => (Number(n) || 0).toFixed(2).replace('.', ',');
 
 // 1,485  |  0,97  |  1  (até 3 casas, sem zeros sobrando)
@@ -52,22 +62,34 @@ export default function ReceiptPrintModal({
   isReprint = false,
   onClose
 }: ReceiptPrintModalProps) {
+  const [paper, setPaper] = useState<80 | 58>(readPaper);
+  const narrow = paper === 58;
+  const changePaper = (mm: 80 | 58) => {
+    setPaper(mm);
+    try {
+      localStorage.setItem(PAPER_KEY, String(mm));
+    } catch {
+      /* sem armazenamento: vale só até recarregar */
+    }
+  };
+
   return (
     <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-2xl shadow-2xl border border-slate-300 w-full max-w-md overflow-hidden flex flex-col max-h-[92vh]">
-        {/* Papel de 80 mm, letras pequenas e tudo em preto para a térmica */}
+        {/* Papel de 80 ou 58 mm, letras pequenas e tudo em preto para a térmica */}
         <style>{`
-          .recibo { width: 302px; margin: 0 auto; font-family: Arial, Helvetica, sans-serif; font-size: 10px; line-height: 1.25; color: #000; }
+          .recibo { width: ${narrow ? 210 : 302}px; margin: 0 auto; font-family: Arial, Helvetica, sans-serif; font-size: 10px; line-height: 1.25; color: #000; }
           .recibo .linha { border-top: 1px dashed #000; margin: 4px 0; }
           .recibo .cab { text-align: center; }
           .recibo .nome { font-size: 13px; font-weight: 700; }
           .recibo .item { display: grid; grid-template-columns: 46px 1fr 36px 40px; column-gap: 4px; align-items: start; }
           .recibo .item .d { overflow-wrap: anywhere; }
+          .recibo .item2 { display: grid; grid-template-columns: 1fr 44px 48px; column-gap: 4px; }
           .recibo .n { text-align: right; font-variant-numeric: tabular-nums; }
           .recibo .par { display: flex; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums; }
           .recibo .forte { font-weight: 700; }
           @media print {
-            @page { size: 80mm auto; margin: 2mm; }
+            @page { size: ${paper}mm auto; margin: ${narrow ? 1 : 2}mm; }
             .printable-receipt { padding: 0 !important; }
             .recibo { width: 100% !important; }
             .printable-receipt, .printable-receipt * {
@@ -123,15 +145,35 @@ export default function ReceiptPrintModal({
 
             <div className="linha" />
 
-            <div className="item forte">
-              <span>QTD UN</span>
-              <span>DESCRIÇÃO</span>
-              <span className="n">UNIT.</span>
-              <span className="n">TOTAL</span>
-            </div>
+            {narrow ? (
+              <div className="item2 forte">
+                <span>QTD UN</span>
+                <span className="n">UNIT.</span>
+                <span className="n">TOTAL</span>
+              </div>
+            ) : (
+              <div className="item forte">
+                <span>QTD UN</span>
+                <span>DESCRIÇÃO</span>
+                <span className="n">UNIT.</span>
+                <span className="n">TOTAL</span>
+              </div>
+            )}
             <div className="linha" />
 
-            {sale.items.map((item, i) => (
+            {sale.items.map((item, i) =>
+              narrow ? (
+                <div key={`${sale.id}-item-${i}`}>
+                  <div className="d">{item.productName.toUpperCase()}</div>
+                  <div className="item2">
+                    <span>
+                      {qty(item.quantity)} {item.unitType === 'kg' ? 'KG' : 'UN'}
+                    </span>
+                    <span className="n">{money(item.unitPrice)}</span>
+                    <span className="n">{money(item.total)}</span>
+                  </div>
+                </div>
+              ) : (
               <div key={`${sale.id}-item-${i}`} className="item">
                 <span>
                   {qty(item.quantity)} {item.unitType === 'kg' ? 'KG' : 'UN'}
@@ -140,7 +182,8 @@ export default function ReceiptPrintModal({
                 <span className="n">{money(item.unitPrice)}</span>
                 <span className="n">{money(item.total)}</span>
               </div>
-            ))}
+              )
+            )}
 
             <div className="linha" />
 
@@ -184,6 +227,25 @@ export default function ReceiptPrintModal({
                 <div>ENDEREÇO: {sale.customerAddress}</div>
               </>
             )}
+          </div>
+        </div>
+
+        {/* Largura do papel desta impressora */}
+        <div className="px-4 pt-3 bg-white flex items-center justify-between gap-3 no-print">
+          <span className="text-xs font-bold text-slate-600 uppercase tracking-wider">Papel deste computador</span>
+          <div className="flex gap-1 bg-slate-100 p-1 rounded-lg">
+            {([80, 58] as const).map((mm) => (
+              <button
+                key={mm}
+                type="button"
+                onClick={() => changePaper(mm)}
+                className={`px-3 py-1 rounded-md text-xs font-bold cursor-pointer ${
+                  paper === mm ? 'bg-white text-emerald-800 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {mm} mm
+              </button>
+            ))}
           </div>
         </div>
 
