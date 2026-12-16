@@ -997,18 +997,23 @@ export default function PdvScreen({
         return;
       }
 
-      // Venda finalizada (comprovante): Enter = nova venda, F8 ou P = imprimir
+      // Venda finalizada (comprovante): Enter (ou F8 / P) = imprimir, Esc = nova venda
       if (completedReceipt && !isCustomerPickerOpen && !isQuickAddCustomerOpen) {
-        if (e.key === 'F8' || ((e.key === 'p' || e.key === 'P') && !e.ctrlKey && !e.metaKey && !e.altKey)) {
+        if (
+          e.key === 'Enter' ||
+          e.key === 'F8' ||
+          ((e.key === 'p' || e.key === 'P') && !e.ctrlKey && !e.metaKey && !e.altKey)
+        ) {
           e.preventDefault();
           e.stopPropagation();
-          if (!e.repeat) window.print();
+          // O Enter que confirmou o pagamento não pode imprimir sozinho
+          if (e.repeat || Date.now() - receiptOpenedAtRef.current < 600) return;
+          window.print();
           return;
         }
-        if (e.key === 'Enter') {
+        if (e.key === 'Escape') {
           e.preventDefault();
           e.stopPropagation();
-          if (e.repeat || Date.now() - receiptOpenedAtRef.current < 600) return;
           setCompletedReceipt(null);
           return;
         }
@@ -2507,7 +2512,8 @@ export default function PdvScreen({
         <ReceiptPrintModal
           sale={completedReceipt}
           title="Venda Finalizada com Sucesso!"
-          closeLabel="Nova venda (Enter)"
+          closeLabel="Nova venda (Esc)"
+          printLabel="Imprimir (Enter)"
           closeIcon="add"
           onClose={() => setCompletedReceipt(null)}
         />
