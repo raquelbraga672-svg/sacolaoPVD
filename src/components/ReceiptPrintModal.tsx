@@ -78,29 +78,29 @@ export default function ReceiptPrintModal({
       <div className="bg-white rounded-2xl shadow-2xl border border-slate-300 w-full max-w-md overflow-hidden flex flex-col max-h-[92vh]">
         {/* Papel de 80 ou 58 mm, letras pequenas e tudo em preto para a térmica */}
         <style>{`
-          .recibo { width: ${narrow ? 210 : 302}px; margin: 0 auto; font-family: Arial, Helvetica, sans-serif; font-size: 10px; line-height: 1.25; color: #000; }
+          .recibo { width: ${narrow ? 174 : 302}px; margin: 0 auto; box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; font-size: ${narrow ? 11 : 10}px; line-height: 1.25; color: #000; }
           .recibo .linha { border-top: 1px dashed #000; margin: 4px 0; }
           .recibo .cab { text-align: center; }
           .recibo .nome { font-size: 13px; font-weight: 700; }
           .recibo .item { display: grid; grid-template-columns: 46px 1fr 36px 40px; column-gap: 4px; align-items: start; }
           .recibo .item .d { overflow-wrap: anywhere; }
-          .recibo .item2 { display: grid; grid-template-columns: 1fr 44px 48px; column-gap: 4px; }
+          .recibo .item2 { display: grid; grid-template-columns: 1fr 42px 50px; column-gap: 4px; }
           .recibo .n { text-align: right; font-variant-numeric: tabular-nums; }
           .recibo .par { display: flex; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums; }
           .recibo .forte { font-weight: 700; }
           @media print {
-            @page { size: ${paper}mm auto; margin: ${narrow ? 1 : 2}mm; }
+            @page { size: ${paper}mm auto; margin: ${narrow ? 0 : 2}mm; }
             .printable-receipt { padding: 0 !important; }
-            .recibo { width: 100% !important; }
+            .recibo { width: ${narrow ? '46mm' : '100%'} !important; margin: 0 !important; }
             .printable-receipt, .printable-receipt * {
               color: #000 !important;
               background: transparent !important;
               font-weight: 400 !important;
-              -webkit-text-stroke: 0.35px #000;
+              -webkit-text-stroke: ${narrow ? 0.6 : 0.35}px #000;
               -webkit-print-color-adjust: exact;
               print-color-adjust: exact;
             }
-            .recibo .forte, .recibo .nome { font-weight: 700 !important; -webkit-text-stroke: 0.5px #000; }
+            .recibo .forte, .recibo .nome { font-weight: 700 !important; -webkit-text-stroke: ${narrow ? 0.8 : 0.5}px #000; }
           }
         `}</style>
 
