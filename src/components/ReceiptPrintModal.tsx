@@ -44,6 +44,17 @@ const readPaper = (): 80 | 58 => {
   }
 };
 
+// Largura útil do comprovante de 58 mm (ajuste fino por computador)
+const WIDTH_KEY = 'sacolao_largura_58_mm';
+const readWidth = (): number => {
+  try {
+    const v = Number(localStorage.getItem(WIDTH_KEY));
+    return v >= 34 && v <= 56 ? v : 44;
+  } catch {
+    return 44;
+  }
+};
+
 const money = (n: number) => (Number(n) || 0).toFixed(2).replace('.', ',');
 
 // 1,485  |  0,97  |  1  (até 3 casas, sem zeros sobrando)
@@ -66,6 +77,16 @@ export default function ReceiptPrintModal({
 }: ReceiptPrintModalProps) {
   const [paper, setPaper] = useState<80 | 58>(readPaper);
   const narrow = paper === 58;
+  const [widthMm, setWidthMm] = useState<number>(readWidth);
+  const changeWidth = (mm: number) => {
+    const v = Math.min(56, Math.max(34, mm));
+    setWidthMm(v);
+    try {
+      localStorage.setItem(WIDTH_KEY, String(v));
+    } catch {
+      /* vale só até recarregar */
+    }
+  };
   const changePaper = (mm: 80 | 58) => {
     setPaper(mm);
     try {
@@ -80,7 +101,7 @@ export default function ReceiptPrintModal({
       <div className="bg-white rounded-2xl shadow-2xl border border-slate-300 w-full max-w-md overflow-hidden flex flex-col max-h-[92vh]">
         {/* Papel de 80 ou 58 mm, letras pequenas e tudo em preto para a térmica */}
         <style>{`
-          .recibo { width: ${narrow ? 174 : 302}px; margin: 0 auto; box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; font-size: ${narrow ? 11 : 10}px; line-height: 1.25; color: #000; }
+          .recibo { width: ${narrow ? Math.round(widthMm * 3.78) : 302}px; margin: 0 auto; box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; font-size: ${narrow ? 11 : 10}px; line-height: 1.25; color: #000; }
           .recibo .linha { border-top: 1px dashed #000; margin: 4px 0; }
           .recibo .cab { text-align: center; }
           .recibo .nome { font-size: 13px; font-weight: 700; }
@@ -93,7 +114,7 @@ export default function ReceiptPrintModal({
           @media print {
             @page { size: ${paper}mm auto; margin: ${narrow ? 0 : 2}mm; }
             .printable-receipt { padding: 0 !important; }
-            .recibo { width: ${narrow ? '46mm' : '100%'} !important; margin: 0 !important; }
+            .recibo { width: ${narrow ? `${widthMm}mm` : '100%'} !important; margin: 0 !important; }
             .printable-receipt, .printable-receipt * {
               color: #000 !important;
               background: transparent !important;
@@ -250,6 +271,33 @@ export default function ReceiptPrintModal({
             ))}
           </div>
         </div>
+
+        {narrow && (
+          <div className="px-4 pt-2 bg-white flex items-center justify-between gap-3 no-print">
+            <span className="text-xs font-bold text-slate-600 uppercase tracking-wider">
+              Largura do texto (se cortar, diminua)
+            </span>
+            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
+              <button
+                type="button"
+                onClick={() => changeWidth(widthMm - 2)}
+                className="w-8 py-1 rounded-md text-sm font-black text-slate-700 hover:bg-white cursor-pointer"
+                aria-label="Diminuir largura"
+              >
+                -
+              </button>
+              <span className="px-2 text-xs font-bold tabular-nums text-slate-800">{widthMm} mm</span>
+              <button
+                type="button"
+                onClick={() => changeWidth(widthMm + 2)}
+                className="w-8 py-1 rounded-md text-sm font-black text-slate-700 hover:bg-white cursor-pointer"
+                aria-label="Aumentar largura"
+              >
+                +
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Actions: Print and Close */}
         <div className="p-4 bg-white grid grid-cols-2 gap-3 no-print">
